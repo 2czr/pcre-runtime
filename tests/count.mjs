@@ -228,3 +228,57 @@ test('a trusted count may be delivered directly and a failed sink is never retri
   await assert.rejects(fail('9'),/already consumed/)
   assert.deepEqual(sent,['0','0'])
 })
+
+import { countPrompt, countQuestion, answerCount } from '../examples/count-prompt.mjs'
+
+test('the complete host request survives and only the approved label is prefixed', () => {
+  const query = countQuestion('Count functions', 'functions=4\nstatements=8', 'functions')
+  assert.equal(query, 'Count functions\nCURRENT\nstatements=8\nfunctions=4')
+  const before = {role:'assistant',content:'4'}
+  const user = {role:'user',content:query}
+  for (const payload of [
+    {instructions:'rule',tools:[],input:[before,{role:'user',content:[{text:query}]}],client_metadata:{id:'test'}},
+    {messages:[{role:'system',content:'rule'},before,user],tools:[]},
+  ]) {
+    const calls = []
+    const model = {tokenize:(s, control = false) => {calls.push({s,control});return [1]}}
+    const saved = structuredClone(payload)
+    const ids = countPrompt(model, payload, query, 'functions')
+    assert.equal(ids.length,8)
+    assert.deepEqual(payload,saved)
+    assert.deepEqual(JSON.parse(calls[3].s),saved)
+    assert.equal(calls[5].s,query)
+    assert.equal(calls.at(-1).s,'functions=')
+    assert.deepEqual(calls.map(c=>c.control),[true,false,true,false,true,false,true,false])
+    assert.throws(()=>countPrompt(model,payload,query,'functions',72),/window/)
+    assert.throws(()=>countPrompt(model,payload,query+'x','functions'),/mismatch/)
+    assert.throws(()=>countPrompt(model,{...payload,missing:undefined},query,'functions'),/Lossy/)
+  }
+})
+test('a local completion cannot replace the verified count or choose a different field', async () => {
+  const {client,config,request} = fixture({functions:3,statements:8})
+  const sent=[]
+  const query=countQuestion('Count functions','functions=3\nstatements=8','functions')
+  const data={client,policy:config,request,query,publish:t=>sent.push(t),
+    payload:{messages:[{role:'user',content:query}]},model:{tokenize:()=>[1]},
+    completion:{generateCompletion:async(ids,options)=>{
+      assert.equal(options.disableContextShift,true)
+      assert.deepEqual(sent,[])
+      return '8'
+    }}}
+  const result=await answerCount(data)
+  assert.equal(result.draftStatus,'corrected')
+  assert.deepEqual(sent,['3'])
+  await assert.rejects(answerCount({...data,policy:{...config,field:'untrusted'}}),/not approved/)
+  assert.deepEqual(sent,['3'])
+})
+
+test('a stale or ambiguous user turn cannot be selected from the request', () => {
+ const model={tokenize:()=>[1]}, field='functions'
+ const first={role:'user',content:'approved'}
+ const extra={role:'user',content:'different'}
+ const done={role:'assistant',content:'5'}
+ for(const messages of [[first,extra],[first,first],[first,done,extra]])
+  assert.throws(()=>countPrompt(model,{messages},'approved',field),/mismatch/)
+ assert.equal(countPrompt(model,{messages:[first,{role:'user',content:'Current runtime context. platform'}]},'approved',field).length,8)
+})

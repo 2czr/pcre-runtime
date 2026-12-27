@@ -32,3 +32,23 @@ export function prepareReply(binding, source, sendText, signal) {
 - 流式写回只接受文本片段。工具参数由宿主另行处理。不得将被拒绝的草稿作为回退答案。
 
 在源码目录使用 `npm test` 可验证流式拦截、授权变化、终止、异常增量和重复提交等行为。
+
+## 使用本地模型生成草稿
+
+[count-prompt.mjs](count-prompt.mjs) 配合本目录的 checked-count.mjs 使用，适合宿主已批准的只读源码统计。复制两个文件到安装了 beta.3 的项目中。接入方需自行提供兼容 Qwen3 ChatML 的本地分词器和 completion 实例。示例没有附带权重、密钥或外部模型调用。
+
+```js
+import { countQuestion, answerCount } from './count-prompt.mjs'
+
+// 由宿主授权工具输出与模型输入，保留本轮所有字段。
+const query = countQuestion(instruction, fields, policy.field)
+const payload = await host.buildAuthorizedRequest(query)
+const result = await answerCount({
+  client, policy, request, publish, signal, model, completion, payload, query,
+  window: 32768,
+})
+```
+
+policy 和 request 分别对应上面 checkedCount 的第二、第三个参数。fields 是可信工具输出的多行 key=value。宿主必须先检查数据访问权和发送权限。只有允许投递到本地模型的完整请求才可用作 payload。window 不得超过实际模型上下文上限。
+
+函数逐字段比较原始请求与重新解析的 JSON，检测有损序列化。它保留完整宿主请求，再重复一次当轮问题，将字段名和等号作为回答前缀。重复的内容同样消耗 Token。模型生成的数字草稿在发送前仍要通过 SDK 核验。请求超窗、当前问题不唯一或序列化丢失时停止。工具调用、任意业务问答与其他聊天模板请采用各自的宿主协议。
