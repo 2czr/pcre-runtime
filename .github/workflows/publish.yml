@@ -6,7 +6,7 @@ permissions:
   id-token: write
 jobs:
   publish:
-    if: github.ref == 'refs/tags/v2.0.0-beta.3' && github.repository == '2czr/pcre-runtime'
+    if: github.ref == 'refs/heads/main' && github.repository == '2czr/pcre-runtime'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Check tagged source and runtime
+      - name: Check release source and runtime
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
