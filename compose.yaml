@@ -44,6 +44,28 @@ services:
   api:
     <<: *service
     build: .
+    # Engine restarts skip Compose dependency ordering. Keep the HTTP listener
+    # closed while PostgreSQL is starting or its DNS name is unavailable.
+    command:
+      - node
+      - --input-type=module
+      - -e
+      - |
+        import { setTimeout as wait } from 'node:timers/promises'
+        const transient = new Set(['57P03','ECONNREFUSED','ECONNRESET','EAI_AGAIN','ENOTFOUND','ETIMEDOUT'])
+        const deadline = performance.now() + 90000
+        for (let attempt = 0; ; attempt++) {
+          try {
+            // Each entry calls start() with the original settings. It closes failed pools.
+            // A fresh module URL avoids caching a rejected top-level await.
+            await import('./modules/http/dist/server.js?startup=' + attempt)
+            break
+          } catch (error) {
+            if (!transient.has(error.code) || performance.now() >= deadline) throw error
+            if (attempt === 0) console.warn('Waiting for PostgreSQL', error.code)
+            await wait(Math.min(250 * 2 ** attempt, 3000))
+          }
+        }
     depends_on:
       init:
         condition: service_completed_successfully
