@@ -70,3 +70,32 @@ docker compose -p pcre-bulk-demo -f compose.yaml -f examples/compose.bulk.yaml e
 ```
 
 GitHub 的 Docker 500 MB 工作流在单独的临时实例中核验运行参数、批量导入、维护、首次检索、300 秒混合读写、重启及撤权。工作流会保留所有计时样本。该配置没有对其他宿主或数据作性能承诺。
+
+## 核验只读工具的单行文本
+
+[checked-tool-text.mjs](checked-tool-text.mjs) 可搭配 beta.3 SDK 使用。适用于宿主能确定唯一结果的任务，例如代码迁移工具已经解析好一条模块相对路径。由宿主绑定项目、任务、库、规则摘要、工具快照、只读字段和允许发送的收件方。模型只能提供可选草稿。
+
+```js
+import { local } from 'pcre-runtime/sdk'
+import { checkedToolText } from './checked-tool-text.mjs'
+
+export function approvedLine(binding, source, publishPlainText, signal) {
+  return checkedToolText(local(), {
+    project: binding.project,
+    task: binding.task,
+    library: binding.historyLibrary,
+    ruleHash: binding.approvedSystemSha256,
+    field: 'ref',
+    allow: ['ref'],
+    read: source.readAuthorizedSnapshot,
+  }, {
+    event: binding.event,
+    source: source.id,
+    expectedDigest: source.approvedSha256,
+  }, publishPlainText, signal)
+}
+```
+
+调用返回的函数一次，例如 `await finish(draft)` 或 `await finish()`。发送回调只收到经核验的字段值。调用结果中的状态及来源信息留在本机审计。宿主应将正文按纯文本渲染，禁止将结果直接用于文件访问、HTML、命令或动态代码执行。
+
+每次调用 read 都要重新检查访问权和版本，并返回用 JSON.stringify 序列化的 UTF-8 对象 Buffer，限 196608 字节。字段值限 1024 个 UTF-16 代码单元，拒绝空白、控制字符、格式字符和多行内容。历史库只归档所选字段及来源、规则、摘要信息。读取前和交付前都会核验规则，归档后还会再次读取快照并回读归档。检查与外部发送分属不同系统，宿主仍应在投递端核实最终收件人和权限。普通问答、开放式推理和多字段回答不走这条路径。

@@ -44,5 +44,5 @@ jobs:
           echo '{"private":true}' > package.json
           npm install --ignore-scripts --no-audit --no-fund "./$file"
           node --input-type=module -e "import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';assert.equal(JSON.parse(readFileSync('node_modules/pcre-runtime/package.json')).version,'2.0.0-beta.3')"
-          node --test tests/count.mjs
+          node --test tests/count.mjs tests/tool-text.mjs
           npx --no-install pcre-cli --help
