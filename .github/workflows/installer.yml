@@ -39,15 +39,20 @@ jobs:
           api=$(docker compose ps -aq api)
           db=$(docker compose ps -aq postgres)
           docker start "$api"
+          started=$(docker inspect -f '{{.State.StartedAt}}' "$api")
           for n in {1..30}; do
             if docker logs "$api" 2>&1 | grep -q "Waiting for PostgreSQL"; then break; fi
             sleep 1
           done
-          docker logs "$api" 2>&1 | grep -q "Waiting for PostgreSQL"
+          docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}}' "$api"
+          if ! docker logs "$api" 2>&1 | grep -q "Waiting for PostgreSQL"; then
+            if docker logs "$api" 2>&1 | grep -qi 'timeout'; then echo "Connection timeout detected"; fi
+            if docker logs "$api" 2>&1 | grep -qi 'EHOSTUNREACH\|ENETUNREACH'; then echo "Destination unreachable"; fi
+            exit 1
+          fi
           test "$(docker inspect -f '{{.State.Running}}' "$api")" = true
           test "$(docker inspect -f '{{.State.Running}}' "$db")" = false
           if curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:43872/; then exit 1; fi
-          started=$(docker inspect -f '{{.State.StartedAt}}' "$api")
           docker start "$db"
           for n in {1..60}; do
             if test "$(docker inspect -f '{{.State.Health.Status}}' "$api")" = healthy; then break; fi
