@@ -44,9 +44,9 @@ jobs:
           BACKUP_DIGEST: ${{ needs.origin.outputs.digest }}
         run: |
           echo "$BACKUP_DIGEST  handoff.json" | sha256sum -c -
-          file=pcre-runtime-2.0.0-beta.3-linux-amd64.tar.gz
-          curl --fail --location --retry 3 --output "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.3/$file"
-          echo "43af434a6dd6961d812193c690c1373db02f25615ee1d4968e7838088c317f4b  $file" | sha256sum -c -
+          file=pcre-runtime-2.0.0-beta.4-linux-amd64.tar.gz
+          curl --fail --location --retry 3 --output "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/$file"
+          echo "767ecc1aedbd6b8ca69d5ccf8a95b251abc6801aef50a33d27ae2d2e33dda914  $file" | sha256sum -c -
           docker load -i "$file"
       - name: Restore on a different boot and check grants, raw records, revisions and tool archive
         run: |

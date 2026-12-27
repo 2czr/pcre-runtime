@@ -39,6 +39,30 @@ export function remember(s:Omit<Snapshot,'expires'|'token'>){
 // when no bytes have changed. No trust in a caller-provided version vector.
 export async function validateSet(c:PoolClient,l:string,records:any[],base?:Snapshot){
   const split=base?.items.length??0
+  // With no suffix, the previous and current proofs are identical. Read
+  // every visible tuple version in order, without rebuilding the chunk
+  // window or computing a second copy of the same digest. Keep the exact
+  // cold stamp format, including the epoch and the full chunk sequence.
+  if(base&&split===records.length){
+    const {rows:[proof]}=await c.query(`
+      WITH identities AS (
+        SELECT z.ord,o.r,o.tableoid::text||':'||o.xmin::text||':'||o.ctid::text AS ver
+        FROM unnest($2::text[]) WITH ORDINALITY z(r,ord)
+        JOIN original o ON o.r=z.r AND o.l=$1
+        WHERE o.r IN (SELECT * FROM current_history_set($1,$2::text[]))
+      ), stamps AS (
+        SELECT o.ord,json_build_array(o.r,o.ver,
+          string_agg(c.tableoid::text||':'||c.xmin::text||':'||c.ctid::text,',' ORDER BY c.position))::text AS stamp
+        FROM identities o JOIN chunk c ON c.r=o.r AND c.l=$1
+        GROUP BY o.ord,o.r,o.ver
+      )
+      SELECT count(*)::int AS n,
+        encode(sha256(convert_to(current_database()||':'||extract(epoch from pg_postmaster_start_time())::text||':'||
+          (txid_current()>>32)::text||':'||string_agg(stamp,'|' ORDER BY ord),'UTF8')),'hex') AS seal
+      FROM stamps`,[l,records.map(o=>o.r)])
+    if(proof?.n!==split||proof.seal!==base.seal)return
+    return base.seal
+  }
   const {rows}=await c.query(`
     WITH visible AS MATERIALIZED (
       SELECT o.r,o.s,o.v,o.origin,o.event,o.created,o.digest,CASE WHEN z.ord>$3::bigint THEN o.body END AS body,

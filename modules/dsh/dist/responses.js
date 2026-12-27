@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { projectHistory, taskId, toolEvidence } from './delivery.js';
+import { historyBody, projectHistory, taskId, toolEvidence } from './delivery.js';
 import { recoveryRequest, recover, writeToolResults, priorTools, envelopeCost } from './continuity.js';
 export async function projectResponses(body, client, binding) {
     const { project, library, window, turns } = binding;
@@ -80,7 +80,7 @@ export async function projectResponses(body, client, binding) {
         ? { ...ns, tools: ns.tools.map(({ name, description, parameters, ...rest }) => rest) } : ns) : body.tools;
     const fixed = restored || index === 0 ? 0 : cost({
         ...body, tools: budgetTools,
-        input: body.input.map((m, i) => i < index && messages[i].role === 'user'
+        input: body.input.map((m, i) => i < index && historyBody(messages[i]) !== undefined
             ? { ...m, content: [{ ...m.content[0], text: '' }] }
             : m),
     });

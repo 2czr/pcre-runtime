@@ -121,6 +121,7 @@ const mandatory = (row) => row ?? fail();
 const auditedBegin = {
     search: "BEGIN; INSERT INTO audit(action) VALUES('search')",
     context: "BEGIN; INSERT INTO audit(action) VALUES('context')",
+    historyPlan: "BEGIN; INSERT INTO audit(action) VALUES('historyPlan')",
     archive: "BEGIN; INSERT INTO audit(action) VALUES('archive')",
 };
 // PostgreSQL's simple multi-statement protocol accepts no bind parameters.
@@ -735,7 +736,7 @@ export class Core {
         if (x.op === 'context' && x.opaqueExchange && (!x.delivery || x.lookup || x.needs?.length || x.supplied?.length))
             throw new Fault(400, 'INVALID_DELIVERY');
         const plan = x.op === 'context' ? planHistory(x.opaqueExchange ? { ...x, delivery: { history: 'none' } } : x, profile?.aliases) : undefined;
-        const early = x.op === 'search' || x.op === 'context' || x.op === 'archive' ? x.op : undefined;
+        const early = x.op === 'search' || x.op === 'context' || x.op === 'archive' || x.op === 'historyPlan' ? x.op : undefined;
         // With no service pins and only one history search, let the locked router
         // enforce both partition names in the candidate statement itself.
         const policy = x.op === 'context' && x.delivery

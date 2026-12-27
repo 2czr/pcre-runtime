@@ -133,11 +133,14 @@ export async function projectHistory(c, x, save, reject) {
         const source = 'pcre-archive/' + m.role + '/' + key;
         return { ...m, source, event: digest(source + '/' + m.event) };
     });
-    const inputs = base ? [...base.inputs, ...added] : added;
+    // Only Core-owned, already checked events can be reused. A delta must
+    // still be unique both internally and against the complete prior frame.
+    const same = base && !added.length;
+    const inputs = base ? (same ? base.inputs : [...base.inputs, ...added]) : added;
     if (base)
-        x = { ...x, items: [...base.items, ...x.items] };
+        x = { ...x, items: same ? base.items : [...base.items, ...x.items] };
     const events = added.map(m => m.event);
-    if (new Set(inputs.map(m => m.event)).size !== inputs.length)
+    if (events.length && (new Set(events).size !== events.length || events.some(e => base?.originals.has(e))))
         return reject(409, 'DUPLICATE_EVENT');
     const byEvent = new Map(added.map(m => [m.event, m.body]));
     const load = async () => {
@@ -151,12 +154,12 @@ export async function projectHistory(c, x, save, reject) {
             return [row.event, { ...row, body: byEvent.get(row.event) }];
         }));
     };
-    let originals = events.length ? await load() : new Map();
-    if (originals.size !== events.length) {
+    let originals = same ? base.originals : await load();
+    if (!same && originals.size !== events.length) {
         await save(added.filter(m => !originals.has(m.event)));
         originals = await load();
     }
-    if (base)
+    if (base && !same)
         for (const [event, row] of base.originals)
             originals.set(event, row);
     if (originals.size !== inputs.length)

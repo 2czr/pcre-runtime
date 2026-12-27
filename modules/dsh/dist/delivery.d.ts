@@ -32,6 +32,7 @@ type Config = {
     settledTools?: readonly ToolHandle[];
     onToolReceipt?: (receipt: ToolHandle) => void;
 };
+export declare function historyBody(m: any): string | undefined;
 export declare function toolEvidence(outputs: unknown[]): string[] | undefined;
 export declare function endProjectedTask(client: Client, project: string, library: string, task: string): Promise<any>;
 export declare function projectHistory(messages: any[], index: number, client: Client, library: string, project: string, task: string, current: string, cost: (value: unknown) => number, available: number, supplied: string[], delivery?: unknown): Promise<{

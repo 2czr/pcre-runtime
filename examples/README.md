@@ -1,6 +1,6 @@
 # 在发送前核验只读计数
 
-[checked-count.mjs](checked-count.mjs) 是与 beta.3 SDK 配套的可选宿主示例。适用于已授权的工具能确定返回一个非负安全整数的场景，例如统计固定版本源码中的函数个数。需要调用方明确接入。普通对话仍按原有宿主路径处理。
+[checked-count.mjs](checked-count.mjs) 是与 beta.4 SDK 配套的可选宿主示例。适用于已授权的工具能确定返回一个非负安全整数的场景，例如统计固定版本源码中的函数个数。需要调用方明确接入。普通对话仍按原有宿主路径处理。
 
 把示例复制进安装了 pcre-runtime 的 Node.js 项目。宿主从可信的任务绑定、已审批规则以及只读工具快照中取得下列参数。模型只提供可选的文本草稿。
 
@@ -35,7 +35,7 @@ export function prepareReply(binding, source, sendText, signal) {
 
 ## 使用本地模型生成草稿
 
-[count-prompt.mjs](count-prompt.mjs) 配合本目录的 checked-count.mjs 使用，适合宿主已批准的只读源码统计。复制两个文件到安装了 beta.3 的项目中。接入方需自行提供兼容 Qwen3 ChatML 的本地分词器和 completion 实例。示例没有附带权重、密钥或外部模型调用。
+[count-prompt.mjs](count-prompt.mjs) 配合本目录的 checked-count.mjs 使用，适合宿主已批准的只读源码统计。复制两个文件到安装了 beta.4 的项目中。接入方需自行提供兼容 Qwen3 ChatML 的本地分词器和 completion 实例。示例没有附带权重、密钥或外部模型调用。
 
 ```js
 import { countQuestion, answerCount } from './count-prompt.mjs'
@@ -73,7 +73,7 @@ GitHub 的 Docker 500 MB 工作流在单独的临时实例中核验运行参数�
 
 ## 核验只读工具的单行文本
 
-[checked-tool-text.mjs](checked-tool-text.mjs) 可搭配 beta.3 SDK 使用。适用于宿主能确定唯一结果的任务，例如代码迁移工具已经解析好一条模块相对路径。由宿主绑定项目、任务、库、规则摘要、工具快照、只读字段和允许发送的收件方。模型只能提供可选草稿。
+[checked-tool-text.mjs](checked-tool-text.mjs) 可搭配 beta.4 SDK 使用。适用于宿主能确定唯一结果的任务，例如代码迁移工具已经解析好一条模块相对路径。由宿主绑定项目、任务、库、规则摘要、工具快照、只读字段和允许发送的收件方。模型只能提供可选草稿。
 
 ```js
 import { local } from 'pcre-runtime/sdk'

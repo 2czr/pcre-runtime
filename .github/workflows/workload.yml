@@ -19,13 +19,13 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts/client
           cd artifacts
-          version=2.0.0-beta.3
+          version=2.0.0-beta.4
           base=https://github.com/2czr/pcre-runtime/releases/download/v$version
           for file in compose.yaml pcre-runtime-$version-linux-amd64.tar.gz pcre-runtime-$version.tgz; do
             curl -fL --retry 3 -o "$file" "$base/$file"
           done
-          echo "9ba99b1d478f05a7e232d461e63df04abe86e31fba93e70d17db4155aa9b2ac8  compose.yaml" | sha256sum -c -
-          echo "43af434a6dd6961d812193c690c1373db02f25615ee1d4968e7838088c317f4b  pcre-runtime-$version-linux-amd64.tar.gz" | sha256sum -c -
+          echo "c8ed01b25ab31f028eaadbf975f243a8f9bc7e49937aac10bd564bf6e3c17aab  compose.yaml" | sha256sum -c -
+          echo "767ecc1aedbd6b8ca69d5ccf8a95b251abc6801aef50a33d27ae2d2e33dda914  pcre-runtime-$version-linux-amd64.tar.gz" | sha256sum -c -
           sha256sum -c ../npm.sha256
           docker load -i pcre-runtime-$version-linux-amd64.tar.gz
           cd client

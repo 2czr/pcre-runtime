@@ -24,7 +24,7 @@ jobs:
           git diff --exit-code -- modules
       - name: Check the exact GitHub release tarball
         run: |
-          curl --fail --location --retry 3 --output pcre-runtime-2.0.0-beta.3.tgz https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.3/pcre-runtime-2.0.0-beta.3.tgz
+          curl --fail --location --retry 3 --output pcre-runtime-2.0.0-beta.4.tgz https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/pcre-runtime-2.0.0-beta.4.tgz
           sha256sum -c npm.sha256
       - name: Publish using npm trusted publishing
-        run: npm publish ./pcre-runtime-2.0.0-beta.3.tgz --ignore-scripts --tag beta --access public --registry=https://registry.npmjs.org/ --provenance
+        run: npm publish ./pcre-runtime-2.0.0-beta.4.tgz --ignore-scripts --tag beta --access public --registry=https://registry.npmjs.org/ --provenance

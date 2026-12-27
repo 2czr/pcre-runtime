@@ -54,7 +54,9 @@ export async function confirmHistory(c, project, task, receipt) {
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,1))', [key]);
     const prior = mode === 'plan' ? snapshot(JSON.stringify([key, library])) : undefined;
     const cached = prior?.generation === generation ? prior : undefined;
-    const row = (await c.query("SELECT CASE WHEN (xmin::text||':'||ctid::text)=$4 THEN NULL ELSE state END AS state FROM history_state WHERE who=session_user AND l=$1 AND task=$2 AND generation=$3", [library, key, generation, cached?.stamp ?? null])).rows[0];
+    const row = (await c.query("SELECT CASE WHEN (xmin::text||':'||ctid::text)=$4 THEN NULL ELSE state END AS state" +
+        (mode === 'plan' ? ', (SELECT revision FROM history_settings($1)) AS policy_revision' : '') +
+        " FROM history_state WHERE who=session_user AND l=$1 AND task=$2 AND generation=$3", [library, key, generation, cached?.stamp ?? null])).rows[0];
     const reuse = cached && row?.state === null ? cached : undefined;
     if (reuse)
         row.state = reuse.state;
@@ -62,8 +64,7 @@ export async function confirmHistory(c, project, task, receipt) {
         return false;
     const plan = row.state;
     if (mode === 'plan') {
-        const rule = (await c.query('SELECT revision FROM history_settings($1)', [library])).rows[0];
-        if ((rule?.revision ?? 0) !== plan.rule || route.revision !== plan.revision ||
+        if ((row.policy_revision ?? 0) !== plan.rule || route.revision !== plan.revision ||
             (!route.can_compress && plan.rows.some((r) => r.level)))
             return false;
     }

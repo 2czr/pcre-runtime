@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Client } from '@pcre/sdk'
-import { projectHistory, taskId, toolEvidence } from './delivery.js'
+import { historyBody, projectHistory, taskId, toolEvidence } from './delivery.js'
 
 import { recoveryRequest, recover, writeToolResults, priorTools, envelopeCost, type ToolHandle } from './continuity.js'
 
@@ -107,7 +107,7 @@ export async function projectResponses(
   const fixed = restored||index===0 ? 0 : cost({
     ...body,tools:budgetTools,
     input: body.input.map((m: any, i: number) =>
-      i < index && messages[i].role === 'user'
+      i < index && historyBody(messages[i]) !== undefined
         ? { ...m, content: [{ ...m.content[0], text: '' }] }
         : m,
     ),

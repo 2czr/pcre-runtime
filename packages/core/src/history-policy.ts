@@ -131,10 +131,14 @@ export async function projectHistory(c:PoolClient,x:Plan,
    const source='pcre-archive/'+m.role+'/'+key
    return {...m,source,event:digest(source+'/'+m.event)}
  })
- const inputs=base?[...base.inputs,...added]:added
- if(base)x={...x,items:[...base.items,...x.items]}
+ // Only Core-owned, already checked events can be reused. A delta must
+ // still be unique both internally and against the complete prior frame.
+ const same=base&&!added.length
+ const inputs=base?(same?base.inputs:[...base.inputs,...added]):added
+ if(base)x={...x,items:same?base.items:[...base.items,...x.items]}
  const events=added.map(m=>m.event)
- if(new Set(inputs.map(m=>m.event)).size!==inputs.length)return reject(409,'DUPLICATE_EVENT')
+ if(events.length&&(new Set(events).size!==events.length||events.some(e=>base?.originals.has(e))))
+   return reject(409,'DUPLICATE_EVENT')
  const byEvent=new Map(added.map(m=>[m.event,m.body]))
  const load=async()=>{
    const {rows}=await c.query("SELECT o.r,o.s,o.v,o.event,o.origin,o.created,o.created::text AS \"createdStamp\",o.digest,CASE WHEN $3::boolean THEN NULL ELSE encode(sha256(convert_to(o.body,'UTF8')),'hex') END AS verified_hash FROM original o WHERE o.l=$1 AND o.event=ANY($2::text[]) AND o.valid_from<=now() AND (o.valid_until IS NULL OR o.valid_until>now()) AND o.r NOT IN (SELECT superseded_records(ARRAY[$1::text]))",[l,events,!!x.incremental])
@@ -146,12 +150,12 @@ export async function projectHistory(c:PoolClient,x:Plan,
      return [row.event,{...row,body:byEvent.get(row.event)}]
    }))
  }
- let originals=events.length?await load():new Map<string,any>()
- if(originals.size!==events.length){
+ let originals=same?base!.originals:await load()
+ if(!same&&originals.size!==events.length){
    await save(added.filter(m=>!originals.has(m.event)))
    originals=await load()
  }
- if(base)for(const [event,row] of base.originals)originals.set(event,row)
+ if(base&&!same)for(const [event,row] of base.originals)originals.set(event,row)
  if(originals.size!==inputs.length)return reject(409,'HISTORY_INTEGRITY')
  let seal:string|undefined
  if(x.incremental){

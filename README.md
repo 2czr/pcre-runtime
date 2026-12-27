@@ -2,14 +2,14 @@
 
 PCRE 是面向 Codex 和 DSH 的本机上下文管理服务。规则、当前对话、历史、工具、知识索引、工作区和管理控制共用一套授权与审计机制。服务使用 PostgreSQL 16，提供 Web 控制台、HTTP API、Node.js SDK、CLI 和 MCP 入口。
 
-当前预发布版本为 `2.0.0-beta.3`。本包不含业务记录、账号、模型权重或供应商密钥。默认运行无需调用外部模型。
+当前预发布版本为 `2.0.0-beta.4`。本包不含业务记录、账号、模型权重或供应商密钥。默认运行无需调用外部模型。
 
 ## Docker 安装
 
 需要 Docker 和 Docker Compose v2 或更高版本。推荐在空目录安装。首次构建需要联网获取镜像和已锁定的 npm 依赖。
 
 ```sh
-git clone --branch v2.0.0-beta.3 --depth 1 https://github.com/2czr/pcre-runtime.git
+git clone --branch v2.0.0-beta.4 --depth 1 https://github.com/2czr/pcre-runtime.git
 cd pcre-runtime
 docker compose up -d --build --wait
 docker compose exec -T api node modules/cli/dist/index.js accept
@@ -17,7 +17,7 @@ docker compose exec -T api node modules/cli/dist/index.js accept
 
 打开 [本机控制台](http://127.0.0.1:43872/)。验收命令写入测试记录，检查读回、检索、上下文注入和撤权，成功返回 `revoked` 为 true。服务状态可用 `docker compose ps` 查看。secret 与 init 是一次性任务，完成后正常退出。数据库没有发布主机端口。
 
-[下载发布文件](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.3)也可以获得安装包。安装目录的 `compose.yaml` 读取 `PCRE_HOST_PORT`，默认使用 43872。多个实例需使用不同端口和 Compose 项目名。
+[下载发布文件](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.4)也可以获得安装包。安装目录的 `compose.yaml` 读取 `PCRE_HOST_PORT`，默认使用 43872。多个实例需使用不同端口和 Compose 项目名。
 
 ### 访问权限与持久化
 
@@ -38,7 +38,7 @@ docker compose exec -T api node docker/identity.mjs dsh
 需要 Node.js 22.14 或更高版本。使用 GitHub 发布的 npm 压缩包可直接安装客户端。
 
 ```sh
-npm install --ignore-scripts https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.3/pcre-runtime-2.0.0-beta.3.tgz
+npm install --ignore-scripts https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/pcre-runtime-2.0.0-beta.4.tgz
 npx --no-install pcre-cli --help
 ```
 

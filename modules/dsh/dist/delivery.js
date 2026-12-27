@@ -5,6 +5,13 @@ export const route = 'pcre-deepseek';
 const upstream = 'deepseek-official';
 const plainUser = (m) => m.role === 'user' && ['user', 'user-rpc'].includes(m.source?.kind) &&
     m.content?.length === 1 && m.content[0].type === 'text' && typeof m.content[0].text === 'string';
+// A byte can leave the fixed budget only if this exact message can enter
+// the Core history plan. Oversized text and tool-bearing turns stay pinned.
+export function historyBody(m) {
+    const plain = plainUser(m) || (m.role === 'assistant' && m.content?.length === 1 && m.content[0].type === 'text' && !m.toolCalls?.length);
+    const text = plain ? m.content[0].text : undefined;
+    return typeof text === 'string' && text.length <= 32768 && text.trim() ? text : undefined;
+}
 // Consider the entire current tool exchange or none of it. Truncation can
 // hide a conflicting value. The host still receives every original block.
 export function toolEvidence(outputs) {
@@ -56,9 +63,8 @@ export async function projectHistory(messages, index, client, library, project, 
             // Keep every earlier match in order, including pinned text parents.
             priorParents.set(m.id, [...(priorParents.get(m.id) ?? []), taskId(JSON.stringify([m.id, m.content[0].text]))]);
         }
-        const plain = plainUser(m) || (m.role === 'assistant' && m.content?.length === 1 && m.content[0].type === 'text' && !m.toolCalls?.length);
-        const body = plain ? m.content[0].text : undefined;
-        if (typeof body !== 'string' || !body.trim() || body.length > 32768) {
+        const body = historyBody(m);
+        if (body === undefined) {
             pinned.push(m);
             continue;
         }
@@ -250,7 +256,7 @@ export async function projectRequest(options, client, config, project, lookup) {
     }
     else if (index > 0 && config.archiveLibrary && config.history !== 'none') {
         // Charge selected tool definitions in Core alongside rules, once.
-        const fixed = cost({ ...base, signal: undefined, tools: undefined, messages: messages.map((m, i) => i < index && (plainUser(m) || m.role === 'assistant' && m.content?.length === 1 && m.content[0].type === 'text')
+        const fixed = cost({ ...base, signal: undefined, tools: undefined, messages: messages.map((m, i) => i < index && historyBody(m) !== undefined
                 ? { ...m, content: [{ ...m.content[0], text: '' }] } : m) });
         const plan = await projectHistory(messages, index, client, config.archiveLibrary, project, task, current, cost, window - reserve - protocolReserve - fixed, supplied, { history: config.history, order: config.order, tools });
         messages = plan.messages;
