@@ -124,14 +124,33 @@ async function probe({report,client,libs,sql,admin,login,compose}){
  report.persisted=Number(sql('select count(*) from original'))
  assert.equal(report.persisted,samples.length+saved.length)
  compose('restart','api')
- for(let attempts=0;;attempts++){
-  if(compose('ps','--status','running','-q','api')){
-   try{
-    if((await client.call({op:'read',record:samples[0].record})).r===samples[0].record)break
-   }catch{}
+ // Docker may reassign an ephemeral port on restart. Only send credentials
+ // to the freshly resolved loopback binding of this project's API.
+ const endpoint=compose('port','api','43872')
+ assert.match(endpoint,/^127\.0\.0\.1:\d+$/)
+ const next='http://'+endpoint
+ report.portChanged=next!==client.url
+ console.log('Port reassigned on restart',report.portChanged)
+ client=new client.constructor(next,client.key)
+ if(report.portChanged){
+  const control=compose('exec','-T','api','node','docker/identity.mjs','control')
+  admin=async x=>{
+   const r=await fetch(next+'/v2/control',{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),
+     headers:{authorization:'Bearer '+control,'content-type':'application/json'},body:JSON.stringify(x)})
+   assert.equal(r.status,200)
+   return r.json()
   }
-  assert.ok(attempts<35)
-  await wait(1000)
+ }
+ for(let attempts=0;;attempts++){
+  try{
+   const r=await client.call({op:'read',record:samples[0].record})
+   assert.equal(r.r,samples[0].record)
+   assert.equal(hash(r.body),samples[0].digest)
+   break
+  }catch(e){
+   if(attempts>=35||e.status||e.code==='ERR_ASSERTION')throw e
+   await wait(1000)
+  }
  }
  for(const row of saved)assert.equal(hash((await client.call({op:'read',record:row.id})).body),row.sha)
  report.readAfterRestart=saved.length
@@ -208,7 +227,7 @@ try{
  await probe({report,client,libs,sql,admin,login,compose})
  report.exit=Number(!report.pass)
 }catch(e){
- report.failed={stage,status:e.status,code:e.code,line:e.stack?.split('\n').find(s=>s.includes('at ')&&s.includes('17.mjs'))?.trim()}
+ report.failed={stage,status:e.status,code:e.code,line:e.stack?.split('\n').find(s=>s.includes('at ')&&s.includes('workload.mjs'))?.trim()}
  if(stage==='start')console.log(e.stderr?.slice(-500))
  console.log(report.failed)
 }finally{
