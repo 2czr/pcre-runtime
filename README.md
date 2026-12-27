@@ -54,6 +54,8 @@ console.log(orderCount('items=3\nfiles=2', 'items'))
 
 `orderCount` 仅用于宿主已明确选择字段的只读计数工具，会保留所有字段。`verifiedCount` 由宿主提供授权读取函数、任务、规则摘要和字段白名单。输入文件必须是 JSON.stringify 生成的 UTF-8 原始字节。SDK 校验原文、归档回执及任务权限，区分首次命中、草稿纠正与未提供草稿。类型定义见 [count.ts](packages/sdk/src/count.ts)。
 
+如需在回答发送前校验工具计数，可参考[宿主接入示例](examples/README.md)。示例缓冲文本草稿，仅将通过规则、来源和归档回读检查的数字发给客户端。需由宿主显式接入。
+
 ## 从源码复现
 
 仓库包含 TypeScript 源码和预构建模块，Docker 构建只复制所需的运行文件。运行下列命令重新生成模块并验证 SDK 及访问控制。

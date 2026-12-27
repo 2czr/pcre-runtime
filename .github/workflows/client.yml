@@ -1,0 +1,48 @@
+name: Verify the downloadable Node client
+on:
+  push:
+    branches: [main]
+    paths:
+      - examples/**
+      - tests/**
+      - modules/**
+      - packages/**
+      - .github/workflows/client.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.14.0', '24']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Build and check repository sources
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          git diff --exit-code -- modules
+          npm test
+      - name: Install from the release into an empty external directory
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d)
+          cp -r examples tests npm.sha256 "$dir/"
+          cd "$dir"
+          file=pcre-runtime-2.0.0-beta.3.tgz
+          curl -fsSL --retry 3 -o "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.3/$file"
+          sha256sum -c npm.sha256
+          echo '{"private":true}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund "./$file"
+          node --input-type=module -e "import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';assert.equal(JSON.parse(readFileSync('node_modules/pcre-runtime/package.json')).version,'2.0.0-beta.3')"
+          node --test tests/count.mjs
+          npx --no-install pcre-cli --help

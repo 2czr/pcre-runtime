@@ -180,3 +180,51 @@ test('reject mismatched record, absent policy binding and empty event', async ()
   for (const s of ['x=3\ny=3\r', 'x=3\ny=1\u2028x=2', 'constructor=3\nx=1'])
     assert.throws(() => orderCount(s, 'x'))
 })
+
+import { checkedCount } from '../examples/checked-count.mjs'
+
+test('a streaming draft stays private until authorization and readback finish', async () => {
+  const {client,config,request} = fixture({functions: 4, statements: 55})
+  const emitted = []
+  const finish = checkedCount(client,config,request,value=>emitted.push(value))
+  config.field = 'statements'
+  request.source = 'untrusted.json'
+  async function *draft() {
+    yield '5'
+    assert.deepEqual(emitted, [])
+    yield '5'
+  }
+  const answer = finish(draft())
+  await assert.rejects(finish('4'), /already consumed/)
+  const r = await answer
+  assert.equal(r.draftStatus,'corrected')
+  assert.deepEqual(emitted,['4'])
+  await assert.rejects(finish(), /already consumed/)
+})
+test('version mismatch, revocation, cancellation and stream errors never publish', async () => {
+  for (const kind of ['version','revoke','cancel','broken','large','malformed']) {
+    const {client,config,request} = fixture({functions: 4},kind)
+    const stop = new AbortController()
+    const emitted = []
+    async function *draft() {
+      yield '4'
+      if (kind === 'cancel') stop.abort()
+      if (kind === 'broken') throw Error('disconnected')
+      if (kind === 'large') yield '0'.repeat(256)
+      if (kind === 'malformed') yield {text:'9'}
+    }
+    const finish = checkedCount(client,config,request,t=>emitted.push(t),stop.signal)
+    await assert.rejects(finish(draft()))
+    assert.deepEqual(emitted,[])
+  }
+})
+test('a trusted count may be delivered directly and a failed sink is never retried', async () => {
+  const {client,config,request} = fixture({functions:0})
+  const sent=[]
+  const direct=checkedCount(client,config,request,t=>sent.push(t))
+  assert.equal((await direct()).draftStatus,'omitted')
+  const fail=checkedCount(client,config,request,t=>{sent.push(t);throw Error('write failed')})
+  await assert.rejects(fail('9'),/write failed/)
+  await assert.rejects(fail('9'),/already consumed/)
+  assert.deepEqual(sent,['0','0'])
+})
