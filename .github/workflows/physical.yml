@@ -1,0 +1,46 @@
+name: Disposable physical recovery on two runners
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  origin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.copy.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose build api
+      - id: copy
+        name: Verify a physical backup from a fresh synthetic instance
+        run: bash scripts/physical.sh origin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-physical
+          path: |
+            artifacts/base.tar.gz
+            artifacts/boot.txt
+            artifacts/source.txt
+            artifacts/checksums
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  target:
+    needs: origin
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-physical
+          path: artifacts
+      - name: Check every public table, role visibility and durable writes on a separate boot
+        env:
+          EXPECTED: ${{ needs.origin.outputs.digest }}
+        run: bash scripts/physical.sh target
