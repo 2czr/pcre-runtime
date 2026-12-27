@@ -6,14 +6,14 @@ PCRE 是面向 Codex 和 DSH 的本机上下文管理服务。规则、当前对
 
 ## 免 Git 安装
 
-使用 Linux amd64 容器的 Docker 用户可直接[下载预编译安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/pcre-runtime-2.0.0-beta.4-docker-amd64-r2.zip)。先核对 [GitHub 发布页](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.4)上的 SHA-256，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
+使用 Linux amd64 容器的 Docker 用户可直接[下载预编译安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/pcre-runtime-2.0.0-beta.4-docker-amd64-r3.zip)。先核对 [GitHub 发布页](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.4)上的 SHA-256，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
 
 - Windows PowerShell 执行 `./install.cmd`。
 - Linux 执行 `sh install.sh`。
 
 默认访问 http://127.0.0.1:43872/ 。首次运行前可用 PCRE_HOST_PORT 指定空闲端口，设为 0 则由 Docker 自动选择。安装器使用独立的 Compose 项目，保留解压目录和其中的 `.env` 文件可以再次启动同一实例。目录中附有停服、访问凭据和自测说明。
 
-本页推荐安装修订 2（r2）。它保留 beta.4 应用镜像，更新了 Compose 配置。Docker 引擎重启时，API 遇到数据库暂时不可用会等待并重试约 90 秒。认证失败直接报错。旧版安装目录不会自动更新。
+本页推荐安装修订 3（r3）。它保留 beta.4 应用镜像，更新了 Compose 配置。Docker 引擎重启时，API 遇到数据库未就绪或连接超时会等待并重试约 90 秒。认证失败直接报错。旧版安装目录不会自动更新。
 
 ## 从 Git 源码安装 Docker 版
 

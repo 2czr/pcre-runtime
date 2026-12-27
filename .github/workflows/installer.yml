@@ -12,9 +12,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          file=pcre-runtime-2.0.0-beta.4-docker-amd64-r2.zip
+          file=pcre-runtime-2.0.0-beta.4-docker-amd64-r3.zip
           curl -fsSL --retry 3 -o "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/$file"
-          echo "9de35b8533c1a0cc0191ef09693b6133a4d4367a1cce6b4bd7dbf0b606bce122  $file" | sha256sum -c -
+          echo "1d26aa6e052758b82747a52d35c62f6b6828b82574163ad11997fb9872ca1ef3  $file" | sha256sum -c -
           if docker image inspect pcre-runtime:2.0.0-beta.4 &>/dev/null; then
             echo "Expected a clean runner"
             exit 1
@@ -41,12 +41,12 @@ jobs:
           docker start "$api"
           started=$(docker inspect -f '{{.State.StartedAt}}' "$api")
           for n in {1..30}; do
-            if docker logs "$api" 2>&1 | grep -q "Waiting for PostgreSQL"; then break; fi
+            if docker logs "$api" 2>&1 | grep -F "Waiting for PostgreSQL" > /dev/null; then break; fi
             sleep 1
           done
           docker inspect -f '{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}}' "$api"
-          if ! docker logs "$api" 2>&1 | grep -q "Waiting for PostgreSQL"; then
-            if docker logs "$api" 2>&1 | grep -qi 'timeout'; then echo "Connection timeout detected"; fi
+          if ! docker logs "$api" 2>&1 | grep -F "Waiting for PostgreSQL" > /dev/null; then
+            if docker logs "$api" 2>&1 | grep -i 'timeout' > /dev/null; then echo "Connection timeout detected"; fi
             if docker logs "$api" 2>&1 | grep -qi 'EHOSTUNREACH\|ENETUNREACH'; then echo "Destination unreachable"; fi
             exit 1
           fi

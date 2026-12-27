@@ -17,7 +17,7 @@ function run(code, timeout = false) {
     writeFileSync(file, [
       'const i = Number(new URL(import.meta.url).searchParams.get("startup"))',
       'console.log(i)',
-      'if (i < 2) throw Object.assign(new Error("fixture"), {code:' + JSON.stringify(code) + '})'
+      'if (i < 2) throw Object.assign(new Error(' + JSON.stringify(code == null ? 'Connection terminated due to connection timeout' : 'fixture') + '), {code:' + JSON.stringify(code) + '})'
     ].join('\n'), {flag:'wx'})
     const clock = timeout
       ? 'let time=0; Object.defineProperty(globalThis,"performance",{value:{now:()=>time+=91000}});\n'
@@ -39,6 +39,13 @@ test('retry a starting database and load a fresh entry for each attempt', () => 
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(r.stdout.trim().split(/\s+/), ['0','1','2'])
   assert.equal(r.stderr.match(/Waiting for PostgreSQL/g)?.length, 1)
+})
+
+test('retry a pg-pool timeout with no error code', () => {
+  const r = run(null)
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stderr, /Waiting for PostgreSQL PG_CONNECT_TIMEOUT/)
+  assert.deepEqual(r.stdout.trim().split(/\s+/), ['0','1','2'])
 })
 
 for (const [code, timeout] of [['28P01',false],['ECONNREFUSED',true]]) {

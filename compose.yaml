@@ -52,7 +52,7 @@ services:
       - -e
       - |
         import { setTimeout as wait } from 'node:timers/promises'
-        const transient = new Set(['57P03','ECONNREFUSED','ECONNRESET','EAI_AGAIN','ENOTFOUND','ETIMEDOUT'])
+        const transient = new Set(['57P03','ECONNREFUSED','ECONNRESET','EAI_AGAIN','ENOTFOUND','ETIMEDOUT','ENETUNREACH','EHOSTUNREACH'])
         const deadline = performance.now() + 90000
         for (let attempt = 0; ; attempt++) {
           try {
@@ -61,8 +61,10 @@ services:
             await import('./modules/http/dist/server.js?startup=' + attempt)
             break
           } catch (error) {
-            if (!transient.has(error.code) || performance.now() >= deadline) throw error
-            if (attempt === 0) console.warn('Waiting for PostgreSQL', error.code)
+            // pg-pool reports a five-second connection timeout without a code.
+            const timedOut = !error.code && error.message === 'Connection terminated due to connection timeout'
+            if ((!timedOut && !transient.has(error.code)) || performance.now() >= deadline) throw error
+            if (attempt === 0) console.warn('Waiting for PostgreSQL', error.code ?? 'PG_CONNECT_TIMEOUT')
             await wait(Math.min(250 * 2 ** attempt, 3000))
           }
         }
