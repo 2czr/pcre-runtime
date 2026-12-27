@@ -1,0 +1,56 @@
+name: Docker installation and recovery
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  origin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.backup.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the GitHub source in a clean environment
+        run: docker compose build api
+      - id: backup
+        name: Fresh Docker installation and synthetic backup
+        run: |
+          export COMPOSE_PROJECT_NAME=pcre-drill-$GITHUB_RUN_ID-origin
+          export RUNNER_FINGERPRINT=$(sha256sum /proc/sys/kernel/random/boot_id | cut -d' ' -f1)
+          node scripts/drill.mjs origin
+          echo "digest=$(sha256sum handoff.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-backup
+          path: handoff.json
+          retention-days: 1
+          if-no-files-found: error
+  target:
+    needs: origin
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: synthetic-backup
+      - name: Verify handoff and load the pinned release image
+        env:
+          BACKUP_DIGEST: ${{ needs.origin.outputs.digest }}
+        run: |
+          echo "$BACKUP_DIGEST  handoff.json" | sha256sum -c -
+          file=pcre-runtime-2.0.0-beta.3-linux-amd64.tar.gz
+          curl --fail --location --retry 3 --output "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.3/$file"
+          echo "43af434a6dd6961d812193c690c1373db02f25615ee1d4968e7838088c317f4b  $file" | sha256sum -c -
+          docker load -i "$file"
+      - name: Restore on a different boot and check grants, raw records, revisions and tool archive
+        run: |
+          export COMPOSE_PROJECT_NAME=pcre-drill-$GITHUB_RUN_ID-target
+          export RUNNER_FINGERPRINT=$(sha256sum /proc/sys/kernel/random/boot_id | cut -d' ' -f1)
+          node scripts/drill.mjs target
+          docker compose exec -T api node modules/cli/dist/index.js accept
