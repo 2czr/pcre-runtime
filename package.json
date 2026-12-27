@@ -1,0 +1,63 @@
+{
+  "name": "pcre-runtime",
+  "version": "2.0.0-beta.3",
+  "type": "module",
+  "description": "Local PostgreSQL context runtime with SDK, CLI, DSH and MCP adapters",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "main": "./modules/sdk/dist/index.js",
+  "types": "./modules/sdk/dist/index.d.ts",
+  "exports": {
+    ".": "./modules/sdk/dist/index.js",
+    "./sdk": "./modules/sdk/dist/index.js",
+    "./core": "./modules/core/dist/index.js",
+    "./http": "./modules/http/dist/index.js",
+    "./dsh": "./modules/dsh/dist/index.js",
+    "./adapter": "./modules/dsh/dist/index.js",
+    "./package.json": "./package.json",
+    "./skill": "./SKILL.md"
+  },
+  "bin": {
+    "pcre-cli": "./modules/cli/dist/index.js",
+    "pcre-runtime": "./modules/http/dist/server.js",
+    "pcre-mcp": "./modules/mcp/dist/index.js"
+  },
+  "dependencies": {
+    "pg": "8.23.1",
+    "gpt-tokenizer": "3.4.0",
+    "zod": "4.6.7",
+    "fastify": "5.12.10"
+  },
+  "files": [
+    "modules",
+    "SKILL.md",
+    "compose.yaml",
+    "Dockerfile",
+    "docker",
+    "package-lock.runtime.json",
+    ".dockerignore",
+    "RELEASE.md"
+  ],
+  "publishConfig": {
+    "tag": "beta",
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/2czr/pcre-runtime.git"
+  },
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "tsc && node scripts/stage.mjs && node scripts/bundle.mjs",
+    "test": "node --test tests/*.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "25.6.2",
+    "@types/pg": "8.20.0",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3",
+    "vue": "3.5.48"
+  }
+}

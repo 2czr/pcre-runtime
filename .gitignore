@@ -1,0 +1,9 @@
+/build/
+/packages/*/dist/
+node_modules/
+*.tgz
+*.local
+.env*
+*.log
+.npmrc
+/artifacts/

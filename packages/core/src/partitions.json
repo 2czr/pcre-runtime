@@ -1,0 +1,37 @@
+[
+  {
+    "name": "rules",
+    "priority": 100,
+    "compressible": false
+  },
+  {
+    "name": "current",
+    "priority": 90,
+    "compressible": true
+  },
+  {
+    "name": "history",
+    "priority": 50,
+    "compressible": true
+  },
+  {
+    "name": "tools",
+    "priority": 40,
+    "compressible": true
+  },
+  {
+    "name": "index",
+    "priority": 60,
+    "compressible": true
+  },
+  {
+    "name": "workspace",
+    "priority": 70,
+    "compressible": true
+  },
+  {
+    "name": "governance",
+    "priority": 80,
+    "compressible": false
+  }
+]

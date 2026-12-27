@@ -1,0 +1,21 @@
+import type { PoolClient } from 'pg';
+type Snapshot = {
+    scope: string;
+    stamp: string;
+    seal: string;
+    token: string;
+    generation: number;
+    items: any[];
+    inputs: any[];
+    originals: Map<string, any>;
+    state: any;
+    rows: any[];
+    serialized: string;
+    expires: number;
+    timer?: NodeJS.Timeout;
+};
+export declare function discardSnapshot(): void;
+export declare function snapshot(scope: string): Snapshot | undefined;
+export declare function remember(s: Omit<Snapshot, 'expires' | 'token'>): string | undefined;
+export declare function validateSet(c: PoolClient, l: string, records: any[], base?: Snapshot): Promise<string | undefined>;
+export {};

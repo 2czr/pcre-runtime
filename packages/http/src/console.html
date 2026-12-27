@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PCRE · 上下文管理</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f4f5f1;
+      color: #192d2b;
+      font:
+        14px/1.6 'Microsoft YaHei UI',
+        sans-serif;
+    }
+    header,
+    nav,
+    main {
+      max-width: 1250px;
+      margin: auto;
+      padding: 0 4vw;
+    }
+    header,
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      height: 78px;
+      justify-content: space-between;
+    }
+    strong {
+      letter-spacing: 2px;
+      font: 700 24px Consolas;
+    }
+    b {
+      color: #007454;
+    }
+    i {
+      display: inline-block;
+      width: 24px;
+      height: 20px;
+      transform: skewY(-22deg);
+      border-block: 5px solid #007454;
+      background: linear-gradient(transparent 30%, #007454 30%, #007454 70%, transparent 70%);
+      margin-right: 10px;
+    }
+    nav {
+      gap: 20px;
+      border-bottom: 1px solid #c8d2cb;
+      margin-bottom: 26px;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      padding: 9px 13px;
+      border: 1px solid #bdcac1;
+      border-radius: 5px;
+      background: white;
+      color: inherit;
+      min-width: 0;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: 0.16s;
+    }
+    button:hover {
+      border-color: #007454;
+      color: #006141;
+      background: #e0f4eb;
+    }
+    button.primary {
+      background: #006c50;
+      color: white;
+      border-color: #006c50;
+    }
+    button.primary:hover {
+      background: #004937;
+    }
+    nav button {
+      border: 0;
+      background: none;
+      border-radius: 0;
+      padding: 12px 0;
+      border-bottom: 3px solid transparent;
+    }
+    nav button.active {
+      border-color: #008364;
+      color: #006248;
+    }
+    label {
+      display: grid;
+      gap: 5px;
+      flex: 1;
+      min-width: 132px;
+      font-size: 13px;
+      color: #415850;
+    }
+    input,
+    textarea,
+    select {
+      width: 100%;
+      color: #152b26;
+      font-size: 14px;
+    }
+    .row {
+      align-items: end;
+    }
+    .box {
+      background: white;
+      border: 1px solid #d5ddd6;
+      border-radius: 9px;
+      padding: 21px;
+      margin: 15px 0;
+    }
+    #notice {
+      color: #006349;
+      overflow-wrap: anywhere;
+    }
+    details {margin-top:12px; overflow-wrap:anywhere}
+    summary {cursor:pointer}
+    #policy-status.bad,
+    #notice.bad {
+      color: #a22b00;
+    }
+    h1 {
+      font-size: 25px;
+      margin: 22px 0 10px;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 0 0 15px;
+    }
+    small,
+    footer {
+      color: #536760;
+    }
+    footer {
+      padding: 20px 0;
+    }
+    #tables {
+      overflow: auto;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: left;
+      font:
+        13px/1.6 Consolas,
+        'Microsoft YaHei UI',
+        sans-serif;
+    }
+    td,
+    th {
+      padding: 11px 12px;
+      border-bottom: 1px solid #e3e9e3;
+      min-width: 90px;
+      max-width: 360px;
+      overflow-wrap: anywhere;
+    }
+    th {
+      background: #edf2ed;
+      color: #486159;
+    }
+    tr:hover td {
+      background: #f4faf7;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: 460px;
+    }
+    pre {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+      max-height: 380px;
+      overflow: auto;
+      background: #122f2b;
+      color: #dbf5e9;
+      padding: 18px;
+      border-radius: 8px;
+    }
+    pre:empty {
+      display: none;
+    }
+    .stat {
+      flex: 1;
+      min-width: 115px;
+      border-left: 3px solid #88c9b0;
+      padding-left: 14px;
+    }
+    .stat b {
+      display: block;
+      font: 600 26px Consolas;
+    }
+    #cards {
+      margin: 24px 0;
+    }
+    #forms label {
+      max-width: 365px;
+    }
+    #forms {
+      align-items: end;
+    }
+    #forms:empty {
+      display: none;
+    }
+    #forms label:has(textarea) {
+      max-width: none;
+      flex-basis: 100%;
+    }
+    textarea {
+      min-height: 100px;
+    }
+    @media (max-width: 640px) {
+      nav {
+        gap: 12px;
+      }
+      header {
+        height: 64px;
+      }
+      .box {
+        padding: 14px;
+      }
+      label {
+        flex-basis: 45%;
+      }
+      nav button {
+        padding: 5px 0;
+      }
+      .stat {
+        min-width: 40%;
+      }
+    }
+  </style>
+  <div id="app"></div>
+  <script type="module" src="/console.js"></script>
+</html>

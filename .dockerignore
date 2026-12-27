@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!docker/
+!modules/
+!package.json
+!package-lock.runtime.json

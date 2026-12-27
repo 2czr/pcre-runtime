@@ -1,0 +1,65 @@
+name: pcre-runtime
+x-service: &service
+  image: pcre-runtime:2.0.0-beta.3
+  pull_policy: never
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+services:
+  secret:
+    <<: *service
+    network_mode: none
+    user: "0:0"
+    volumes:
+      - owner:/owner
+    command: ["node", "docker/setup.mjs", "secret"]
+  postgres:
+    image: postgres@sha256:20edbde7749f822887a1a022ad526fde0a47d6b2be9a8364433605cf65099416
+    depends_on:
+      secret:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_USER: pcre
+      POSTGRES_DB: pcre
+      POSTGRES_PASSWORD_FILE: /owner/password
+    volumes:
+      - owner:/owner:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pcre", "-d", "pcre"]
+      interval: 3s
+      timeout: 3s
+      retries: 50
+    restart: unless-stopped
+  init:
+    <<: *service
+    user: "0:0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - owner:/owner:ro
+      - state:/state
+    command: ["node", "docker/setup.mjs", "init"]
+  api:
+    <<: *service
+    build: .
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    cap_drop: [ALL]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PCRE_HOST_PORT:-43872}:43872"
+    volumes:
+      - state:/state:ro
+    healthcheck:
+      test: ["CMD","node","docker/health.mjs"]
+      interval: 8s
+      timeout: 6s
+      retries: 12
+      start_period: 10s
+volumes:
+  owner:
+  state:
+  pgdata:
