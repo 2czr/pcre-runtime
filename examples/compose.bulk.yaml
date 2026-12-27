@@ -1,0 +1,5 @@
+services:
+  postgres:
+    cpus: 4
+    mem_limit: 4g
+    command: [postgres, -c, shared_buffers=768MB, -c, default_toast_compression=lz4, -c, effective_cache_size=2GB]

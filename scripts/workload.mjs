@@ -20,15 +20,8 @@ const sdk=dir+'/client/node_modules/pcre-runtime/modules/sdk/dist/index.js'
 const {Client}=await import(pathToFileURL(sdk))
 const project='pcre-soak-'+randomBytes(7).toString('hex')
 const override=mkdtempSync('artifacts/docker-')+'/test.yaml'
-write(override,`services:
-  postgres:
-    cpus: 4
-    mem_limit: 4g
-    command: [postgres, -c, shared_buffers=768MB, -c, default_toast_compression=lz4, -c, effective_cache_size=2GB, -c, wal_sync_method=open_sync]
-  api:
-    environment:
-      PCRE_TIMING: "1"
-`)
+// Only expose timing headers on the temporary benchmark instance.
+write(override,read('examples/compose.bulk.yaml','utf8').trimEnd()+'\n  api:\n    environment:\n      PCRE_TIMING: "1"\n')
 const env={...process.env,PCRE_HOST_PORT:'0'}
 const docker=(...args)=>execFileSync('docker',args,{env,windowsHide:true,encoding:'utf8',timeout:240000,stdio:['ignore','pipe','pipe']}).trim()
 const compose=(...args)=>docker('compose','-p',project,'-f',dir+'/compose.yaml','-f',resolve(override),...args)
@@ -177,7 +170,7 @@ try{
  report.limits=docker('inspect','--format','{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}',compose('ps','-q','postgres'))
  assert.equal(report.limits,'4000000000 4294967296')
  report.sync=sql("select current_setting('fsync'),current_setting('full_page_writes'),current_setting('synchronous_commit'),current_setting('wal_sync_method')")
- assert.equal(report.sync,'on|on|on|open_sync')
+ assert.equal(report.sync,'on|on|on|fdatasync')
  assert.equal(sql('select count(*) from original'),'0')
  const endpoint=compose('port','api','43872')
  assert.match(endpoint,/^127\.0\.0\.1:\d+$/)
@@ -221,10 +214,40 @@ try{
  report.records=sql('select count(*),sum(octet_length(body)),(select count(*) from chunk) from original')
  assert.match(report.records,/^6250\|500000000\|\d+$/)
  console.log(report.records)
+ stage='maintenance'
+ report.ingestionEnd=new Date()
+ // Only on this freshly created fixture. No workload queries until maintenance completes.
+ const before=()=>JSON.parse(sql("SELECT json_build_object('auto',current_setting('autovacuum'),'fsync',current_setting('fsync'),'commit',current_setting('synchronous_commit'),'pages',current_setting('full_page_writes'),'wal',current_setting('wal_sync_method'),'rows',(SELECT json_agg(h ORDER BY relname) FROM (SELECT relname,n_ins_since_vacuum,last_autovacuum,last_vacuum,last_analyze FROM pg_stat_user_tables WHERE relname IN ('original','chunk')) h))"))
+ const maint=report.maintenance={before:before(),start:new Date()}
+ const t=performance.now()
+ while(Number(sql("SELECT count(*) FROM pg_stat_progress_vacuum WHERE datname=current_database() AND relid IN ('original'::regclass,'chunk'::regclass)"))){
+  assert.ok(performance.now()-t<600000)
+  await wait(2000)
+ }
+ maint.waitMs=performance.now()-t
+ const v=performance.now()
+ assert.equal(sql('VACUUM (ANALYZE, PARALLEL 0) original, chunk'),'VACUUM')
+ maint.vacuumMs=performance.now()-v
+ const c=performance.now()
+ assert.equal(sql('CHECKPOINT'),'CHECKPOINT')
+ maint.checkpointMs=performance.now()-c
+ maint.after=before()
+ for(const stage of [maint.before,maint.after]){
+  assert.equal(stage.rows.length,2)
+  for(const k of ['auto','fsync','commit','pages'])assert.equal(stage[k],'on')
+  assert.equal(stage.wal,'fdatasync')
+ }
+ assert.ok(maint.after.rows.every(h=>h.last_vacuum&&h.last_analyze))
+ maint.ms=performance.now()-t
+ console.log('Post-ingest maintenance ms',Math.round(maint.ms))
+ await wait(30000)
+ report.quietStart=new Date()
  stage='mixed'
  report.fixture=hash(report.samples.map(r=>r.digest).join(''))
  assert.equal(report.fixture,'9cc7542e0ebc305b12830083468b4f28d480050533e009ebeb87c7a8c978b11b')
  await probe({report,client,libs,sql,admin,login,compose})
+ report.finalSync=sql("select current_setting('fsync'),current_setting('full_page_writes'),current_setting('synchronous_commit'),current_setting('wal_sync_method')")
+ assert.equal(report.finalSync,report.sync)
  report.exit=Number(!report.pass)
 }catch(e){
  report.failed={stage,status:e.status,code:e.code,line:e.stack?.split('\n').find(s=>s.includes('at ')&&s.includes('workload.mjs'))?.trim()}

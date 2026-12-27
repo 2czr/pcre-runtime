@@ -52,3 +52,21 @@ const result = await answerCount({
 policy 和 request 分别对应上面 checkedCount 的第二、第三个参数。fields 是可信工具输出的多行 key=value。宿主必须先检查数据访问权和发送权限。只有允许投递到本地模型的完整请求才可用作 payload。window 不得超过实际模型上下文上限。
 
 函数逐字段比较原始请求与重新解析的 JSON，检测有损序列化。它保留完整宿主请求，再重复一次当轮问题，将字段名和等号作为回答前缀。重复的内容同样消耗 Token。模型生成的数字草稿在发送前仍要通过 SDK 核验。请求超窗、当前问题不唯一或序列化丢失时停止。工具调用、任意业务问答与其他聊天模板请采用各自的宿主协议。
+
+## 单独建立大库测试实例
+
+[compose.bulk.yaml](compose.bulk.yaml) 是可选的本机数据库配置。运行环境需给 PostgreSQL 提供 4 核和 4 GiB 内存，并为应用和操作系统另留资源。配置采用 768 MB 共享缓存、2 GB 有效缓存估计、LZ4 以及 PostgreSQL 16 Linux 容器的默认 WAL 同步方式。自动清理和同步提交保持开启。
+
+在仓库根目录执行以下命令。首次使用前确认 pcre-bulk-demo 项目名和端口可用。已有实例请使用不同的项目名和端口。
+
+```sh
+docker compose -p pcre-bulk-demo -f compose.yaml -f examples/compose.bulk.yaml up -d --build --wait
+```
+
+仅在专用实例批量导入完成且暂无其他写入时执行下列维护。维护会产生额外 I/O，执行时间需计入导入耗时。不要在繁忙实例上自动运行。
+
+```sh
+docker compose -p pcre-bulk-demo -f compose.yaml -f examples/compose.bulk.yaml exec -T postgres psql -X -v ON_ERROR_STOP=1 -U pcre -d pcre -c "VACUUM (ANALYZE, PARALLEL 0) original, chunk" -c "CHECKPOINT"
+```
+
+GitHub 的 Docker 500 MB 工作流在单独的临时实例中核验运行参数、批量导入、维护、首次检索、300 秒混合读写、重启及撤权。工作流会保留所有计时样本。该配置没有对其他宿主或数据作性能承诺。
