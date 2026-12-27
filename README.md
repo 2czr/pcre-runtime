@@ -4,7 +4,16 @@ PCRE 是面向 Codex 和 DSH 的本机上下文管理服务。规则、当前对
 
 当前预发布版本为 `2.0.0-beta.4`。本包不含业务记录、账号、模型权重或供应商密钥。默认运行无需调用外部模型。
 
-## Docker 安装
+## 免 Git 安装
+
+使用 Linux amd64 容器的 Docker 用户可直接[下载预编译安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/pcre-runtime-2.0.0-beta.4-docker-amd64.zip)。先核对 [GitHub 发布页](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.4)上的 SHA-256，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
+
+- Windows PowerShell 执行 `./install.cmd`。
+- Linux 执行 `sh install.sh`。
+
+默认访问 http://127.0.0.1:43872/ 。首次运行前可用 PCRE_HOST_PORT 指定空闲端口，设为 0 则由 Docker 自动选择。安装器使用独立的 Compose 项目，保留解压目录和其中的 `.env` 文件可以再次启动同一实例。目录中附有停服、访问凭据和自测说明。
+
+## 从 Git 源码安装 Docker 版
 
 需要 Docker 和 Docker Compose v2 或更高版本。推荐在空目录安装。首次构建需要联网获取镜像和已锁定的 npm 依赖。
 

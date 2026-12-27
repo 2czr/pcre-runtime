@@ -1,0 +1,44 @@
+name: Check the prebuilt Docker installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify the public ZIP on an empty host
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=pcre-runtime-2.0.0-beta.4-docker-amd64.zip
+          curl -fsSL --retry 3 -o "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/$file"
+          echo "84eb82880e79722bdccecb1eec6692b0ca5e97a6cfb76b55655cbd036e4fb57a  $file" | sha256sum -c -
+          if docker image inspect pcre-runtime:2.0.0-beta.4 &>/dev/null; then
+            echo "Expected a clean runner"
+            exit 1
+          fi
+          unzip -q "$file" -d "runtime installation"
+          cd "runtime installation"
+          sh install.sh
+          test "$(docker compose port api 43872)" = '127.0.0.1:43872'
+          curl -fsS -o /dev/null http://127.0.0.1:43872/
+          check() {
+            docker compose exec -T api node modules/cli/dist/index.js accept |
+              jq -e '.read == true and .search == true and .injected == true and .revoked == true'
+          }
+          records() {
+            docker compose exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U pcre -d pcre -c "$1"
+          }
+          check
+          test "$(records 'select count(*) from original')" = 1
+          before=$(records 'select row_to_json(t) from original t' | sha256sum)
+          docker compose stop
+          test -z "$(docker compose ps -q)"
+          sh install.sh
+          test "$before" = "$(records 'select row_to_json(t) from original t' | sha256sum)"
+          check
+          test "$(records 'select count(*) from original')" = 2
+          echo "Verified first load, localhost, persisted row, second start and revocation"
+          docker compose down -v
