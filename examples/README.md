@@ -99,3 +99,27 @@ export function approvedLine(binding, source, publishPlainText, signal) {
 调用返回的函数一次，例如 `await finish(draft)` 或 `await finish()`。发送回调只收到经核验的字段值。调用结果中的状态及来源信息留在本机审计。宿主应将正文按纯文本渲染，禁止将结果直接用于文件访问、HTML、命令或动态代码执行。
 
 每次调用 read 都要重新检查访问权和版本，并返回用 JSON.stringify 序列化的 UTF-8 对象 Buffer，限 196608 字节。字段值限 1024 个 UTF-16 代码单元，拒绝空白、控制字符、格式字符和多行内容。历史库只归档所选字段及来源、规则、摘要信息。读取前和交付前都会核验规则，归档后还会再次读取快照并回读归档。检查与外部发送分属不同系统，宿主仍应在投递端核实最终收件人和权限。普通问答、开放式推理和多字段回答不走这条路径。
+
+## Codex 自动压缩后的源码审阅
+
+[compacted-history.mjs](compacted-history.mjs) 是给本地宿主使用的可选接入示例，适用于单线程、每轮一次纯文本 Responses 请求的源码审阅。需安装 beta.4 客户端及其使用的 `gpt-tokenizer@3.4.0`。每个线程单独创建实例。
+
+```js
+import { local } from 'pcre-runtime/sdk'
+import { projectResponses } from 'pcre-runtime/dsh'
+import { compactedHistory } from './compacted-history.mjs'
+
+export function startReview(thread, project, historyLibrary) {
+  return compactedHistory(local(), {
+    thread, project, library: historyLibrary, window: 32768, reserve: 512,
+  }, projectResponses)
+}
+```
+
+1. 发送 turn/start 前调用 `review.begin(text)`。如果最后一段是可由宿主按需回读的源码，可显式传入 `review.begin(text, { excerptStart })`。位置按 UTF-16 代码单元计，必须紧接换行。该位置之后不能包含指令、约束或未经授权可省略的内容。
+2. 通过受信任的 app-server 通道将原始通知交给 `review.notice(notification)`。只接受当前线程与当前轮配对的压缩开始、完成事件。禁止把模型输出或 HTTP 正文解释为宿主通知。压缩摘要请求由宿主单独处理。HTTP 请求和宿主通知可能乱序到达。宿主应等到对应的 turn/started 通知，遇到压缩还要等到同一轮和同一条目的 item/completed 后再提交普通请求。等待超时应中止本轮。
+3. 普通模型请求使用 `const {result, dropped, shortened} = await review.projectRequest(body)`，只发送 result。若出现错误，停止发送并检查宿主状态。工具续轮、附件、并发、进程重连或会话分叉需要单独接入，不可复用这个示例。
+4. 每轮原文单独归档。压缩后只允许丢弃已核验的连续前缀。遇到预算不足时才把已授权的旧代码片段换成带摘要的标记。保留前面的指令和当前消息。可用 `await review.readTurn(0)` 按从零开始的序号回读，权限由服务端重新检查。回读结果留在宿主，不会自动插入模型请求。
+5. 完成后由宿主通过 PCRE 的 endTask 提交对应任务和最新代次，再调用 `review.close()` 清理本地状态。该调用不会删除归档或替代服务端撤权。
+
+每轮增加一次归档写入，丢弃或缩短前还要回读。此示例用于保持连续性，未证明节省实付费用或降低延迟。
