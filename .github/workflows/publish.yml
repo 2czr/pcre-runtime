@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/v2.0.0-beta.6
+          ref: 29cc4115b9076b34b2711ca13605c26a571cdded
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -36,6 +36,7 @@ jobs:
           set -euo pipefail
           file=pcre-runtime-2.0.0-beta.6.tgz
           tmp=$(mktemp -d)
+          test "$(git rev-parse HEAD)" = 29cc4115b9076b34b2711ca13605c26a571cdded
           test "$(git rev-parse HEAD)" = "$(git ls-remote --refs https://github.com/2czr/pcre-runtime.git refs/tags/v2.0.0-beta.6 | cut -f1)"
           npm pack --dry-run --ignore-scripts --json > "$tmp/source.json"
           npm publish "./$file" --dry-run --ignore-scripts --tag beta --access public --registry=https://registry.npmjs.org/ --json > "$tmp/npm.json"
