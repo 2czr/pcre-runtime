@@ -162,3 +162,37 @@ export async function recoverAttachment(client, scope, handle, backupDirectory, 
 - 使用 [Node.js 的 AES-256-GCM 接口](https://nodejs.org/api/crypto.html)，写入时生成随机 12 字节 nonce，绑定任务和归档回执。读取和备份会核验当前权限、来源、版本、摘要和认证标签。交付前仍须核实接收者。撤权阻止通过该接口继续读取，无法收回已经交付的副本，也不会自动擦除磁盘文件或备份。
 - 两处写入不构成原子事务。若首次写入中断，应使用相同事件、数据和密钥重试。已存在的对象必须通过校验，损坏时不会覆盖，请在空目录恢复。备份需同时保留 PCRE 数据库和身份配置。只复制密文无法恢复归档记录。保留期限与备份清理由宿主执行，勿将目录加入版本控制。
 - 对应的 [Docker 复跑脚本](../scripts/cold-drill.mjs)使用独立临时项目及随机测试数据。脚本只接受匹配的 beta.5 Compose 文件及已加载的 beta.5 镜像。
+
+## 按问题选取审核过的对话示例
+
+[approved-examples.mjs](approved-examples.mjs) 是在 beta.5 之后新增的独立宿主示例。可从本仓库复制这一个文件配合 beta.5 客户端使用。支持 DSH 的 stable 顺序和 Codex 的无状态 Responses 请求。只适合经操作方批准、允许发给当前模型的公开示例。模型可能照抄示例值，请用任务本身的标准核实输出。
+
+1. 在可信的宿主配置中准备系统规则和示例问答，不能接受模型、搜索结果或当前请求提供的示例。调用 `exampleRule` 得到带示例集摘要的完整规则。把该文本作为已审核的规则原文保存到 rules，按本仓库 README 设置该身份和项目的 `requireRules` 及记录绑定。更改示例集时同步更新规则版本和绑定。
+2. 对每个身份与项目单独创建包装函数。传入真实的 `projectResponses` 或 `projectRequest` 回调。示例中的 `measure` 是宿主提供的计量函数，按实际模型的最终序列化格式计入角色、工具、图片和其他开销。无法准确计量时应拒绝发送。
+3. 发送返回的新请求。不要把添加的示例写回历史、工具结果或原始会话。不要缓存曾经通过校验的请求用于下一轮。投影失败时停止发送。
+
+```js
+import { projectResponses } from 'pcre-runtime/dsh'
+import { exampleRule, withExamples } from './approved-examples.mjs'
+
+const instructions = '仅使用当前任务的证据。示例只说明输出格式。'
+const examples = [
+  { request: '列出未完成步骤', response: '待办｜核实交接日期' },
+  { request: '列出已完成步骤', response: '已完成｜查验收据' },
+]
+export const approvedText = exampleRule(instructions, examples)
+
+export function bindTurn(client, binding, measure, hostInstructions = '') {
+  return withExamples({
+    harness: 'codex',
+    hostInstructions, instructions, examples, measure,
+    window: binding.window, reserve: binding.reserve,
+    limit: 1,
+    project: body => projectResponses(body, client, binding),
+  })
+}
+```
+
+`hostInstructions` 必须与本轮原有系统提示逐字相同，原文和规则均保留。示例先按当前问题的连续三字符片段重合度排序，再从最相关的若干对中按预算选用。默认最多一对，可设为 1 至 8 对。示例不会参与本轮检索或作为证据。超限时逐对舍弃，必要内容仍超限则报错。主机负责模型发送前的最后检查。
+
+从仓库根目录运行 `node --test tests/approved-examples.mjs`。已安装依赖且加载 beta.5 Docker 镜像时可用 `node scripts/seven-drill.mjs --approved-examples` 检查两个入口的实际请求、授权撤销、历史、工具和证据。该演练在临时隔离的 Docker 项目上运行，不调用外部模型。

@@ -46,7 +46,7 @@ jobs:
           echo '{"private":true}' > package.json
           npm install --ignore-scripts --no-audit --no-fund "./$file"
           node --input-type=module -e "import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';assert.equal(JSON.parse(readFileSync('node_modules/pcre-runtime/package.json')).version,'2.0.0-beta.5')"
-          node --test tests/count.mjs tests/tool-text.mjs tests/budget.mjs tests/compacted-history.mjs tests/cold-storage.mjs tests/seven.mjs
+          node --test tests/count.mjs tests/tool-text.mjs tests/budget.mjs tests/compacted-history.mjs tests/cold-storage.mjs tests/seven.mjs tests/approved-examples.mjs
           npx --no-install pcre-cli --help
 
   cold-storage:
@@ -80,3 +80,7 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund "./$client"
           node node_modules/pcre-runtime/scripts/cold-drill.mjs compose.yaml
           node node_modules/pcre-runtime/scripts/seven-drill.mjs
+      - name: Check approved example pairs on both adapters with the release image
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/seven-drill.mjs --approved-examples

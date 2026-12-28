@@ -23,7 +23,15 @@ const version = JSON.parse(await readFile(new URL('../package.json',import.meta.
 const expected = docker('image','inspect','--format','{{.Id}}','pcre-runtime:'+version)
 const report = {version,project,image:expected,started:new Date(),driver:hash(await readFile(new URL(import.meta.url))),actors:[]}
 const roles = ['rules','current','history','tools','index','workspace','governance']
-const rule = '上线必须签字，未确认前只能查看。'
+const instructions = '上线必须签字，未确认前只能查看。'
+const examples = [
+  {request:'查询承运单的状态',response:'请先提供单号。'},
+  {request:'测试系统的连接超时是多少？',response:'请核对已批准的超时设置。'}
+]
+const adapter = process.argv.includes('--approved-examples')
+  ? await import('../examples/approved-examples.mjs') : null
+const rule = adapter ? adapter.exampleRule(instructions,examples) : instructions
+if(adapter)report.hostExample=hash(await readFile(new URL('../examples/approved-examples.mjs',import.meta.url)))
 const tool = {name:'review.lookup',description:'只读查看交接状态',parameters:{type:'object',properties:{}}}
 const question = '青柏网关的连接超时是多少？'
 const fact = '青柏网关的连接超时为750毫秒。'
@@ -106,14 +114,24 @@ async function verify({login,harness,libs,stored,past,pin}) {
   const changed={...tool,description:'changed'}
   assert.deepEqual((await context({delivery:{tools:[changed]}})).delivery.stable.tools,[])
   const ns={name:'review',type:'namespace',tools:[{...tool,name:'lookup',type:'function'}]}
-  const projectTurn=()=>harness==='codex'?
-    projectResponses({instructions:'host',input:prompt.map(text=>({role:'user',content:[{type:'input_text',text}]})),tools:[ns]},
-      actor,{thread:session,project,library:libs.history,window:8192,reserve:512,turns:prompt.map(hash),managedNamespaces:[ns]}):
-    projectRequest({provider:'pcre-deepseek',model:'local',sessionId:session,system:'host',tools:[tool],
-      messages:prompt.map(text=>({role:'user',source:{kind:'user'},content:[{type:'text',text}]}))},
-      actor,{window:8192,reserve:512,tools:[tool.name],archiveLibrary:libs.history},project)
-  const outgoing=await projectTurn()
-  const messages=outgoing.input??outgoing.messages
+  const body=harness==='codex'?
+    {instructions:'host',input:prompt.map(text=>({role:'user',content:[{type:'input_text',text}]})),tools:[ns]}:
+    {provider:'pcre-deepseek',model:'local',sessionId:session,system:'host',tools:[tool],
+      messages:prompt.map(text=>({role:'user',source:{kind:'user'},content:[{type:'text',text}]}))}
+  const projectTurn=request=>harness==='codex'?
+    projectResponses(request,actor,{thread:session,project,library:libs.history,window:8192,reserve:512,
+      turns:prompt.map(hash),managedNamespaces:[ns]}):
+    projectRequest(request,actor,{window:8192,reserve:512,tools:[tool.name],archiveLibrary:libs.history},project)
+  const dispatch=adapter?adapter.withExamples({harness,project:projectTurn,hostInstructions:'host',
+    instructions,examples,window:8192,reserve:512,measure:m=>Buffer.byteLength(JSON.stringify(m))+96}):projectTurn
+  const outgoing=await dispatch(body)
+  const all=outgoing.input??outgoing.messages
+  if(adapter){
+    assert.equal(all.length,5)
+    assert.deepEqual(all.slice(0,2).map(m=>m.content[0].text),[examples[1].request,examples[1].response])
+    assert.equal((body.input??body.messages).length,3)
+  }
+  const messages=all.slice(adapter?2:0)
   assert.ok((outgoing.instructions??outgoing.system).includes(rule))
   assert.deepEqual(outgoing.tools,harness==='codex'?[ns]:[tool])
   assert.equal(messages[1].content[0].text,prompt[1])
@@ -138,6 +156,7 @@ async function verify({login,harness,libs,stored,past,pin}) {
   assert.deepEqual((await context()).delivery.stable.tools,[])
   await admin({op:'revoke',login,library:libs.rules})
   await assert.rejects(context(),{status:422})
+  if(adapter)await assert.rejects(dispatch(body),{status:422})
   const trace=await admin({op:'trace',harness,project,task,login})
   assert.ok(trace.rows.some(x=>x.stage==='context'&&x.records.some(r=>r.record===stored.record)))
   assert.ok(trace.rows.some(x=>x.stage==='endTask'))

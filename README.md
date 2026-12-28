@@ -98,6 +98,8 @@ npm pack --ignore-scripts
 | 临时工作区 workspace | 处理缺口与冲突，按总窗口、输出预留及分区预算筛选材料。 |
 | 管理控制 governance | 负责登录绑定、分区策略、授权撤销、版本回滚和任务轨迹。 |
 
+使用最新源码还可接入[按问题选取审核过的对话示例](examples/README.md#按问题选取审核过的对话示例)。这是单独的宿主扩展，已发布的 beta.5 压缩包不含此文件。
+
 ### 绑定策略
 
 用控制台为相应身份创建项目及对应分区的库，配置读取、检索和注入权限。只在确有写入需求时授予写权限。将审核通过的原文保存到 rules，工具契约的 JSON 保存到 tools。按记录回读并核对版本与正文的 UTF-8 SHA-256。将实际 ID 和摘要写入本机 policies.json。以下为字段示意，不能直接照抄占位值。不要在文件里保存密钥。
@@ -118,6 +120,8 @@ npm pack --ignore-scripts
 ```
 
 DSH 使用自己的 v2_dsh 条目和自己的记录。宿主调用 context 时指定 project、task、current、query、window、reserve 和 delivery。没有工具时可用 `"delivery":{"history":"search"}`。工具契约字段为 name、description、parameters，必须与服务端批准的内容一致。处理返回值时保留 delivery.stable.system，按 delivery.stable.tools 允许的范围提供受管理工具，把 delivery.dynamic.references 作为数据处理。强制规则项目缺少 delivery 返回 400，规则不可用或预算无法容纳时返回 422。不能在失败后改用普通搜索拼装请求。
+
+指定 topic 会同时限定规则、工具和证据的可见范围。举例来说，若必选规则属于 mandatory 而请求只选 stock，服务会返回 422。可以在同一主题内配置所需的不同分区。仅在允许访问整个项目时省略 topic。不要在失败后自动扩大查询范围。
 
 预编译安装目录将 policies.json 放在 compose.yaml 旁，运行原安装器启用。已启用策略的项目应始终保留策略文件和 .policy-enabled。源码部署使用下列命令。更新文件后也需重新创建 API 容器并复核实际返回的规则。API 使用只读挂载，更新前后的在途请求需由宿主协调。
 
