@@ -1,4 +1,4 @@
-// Use the downloaded beta.5 Compose file and installed SDK on a fresh isolated stack.
+// Use the downloaded beta.6 Compose file and installed SDK on a fresh isolated stack.
 import assert from 'node:assert/strict'
 import {randomBytes,createHash} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
@@ -26,8 +26,8 @@ const env={...process.env,PCRE_HOST_PORT:'0'}
 const docker=(...args)=>execFileSync('docker',args,{env,windowsHide:true,encoding:'utf8',timeout:240000,stdio:['ignore','pipe','pipe']}).trim()
 const compose=(...args)=>docker('compose','-p',project,'-f',dir+'/compose.yaml','-f',resolve(override),...args)
 const sql=q=>compose('exec','-T','postgres','psql','-XAt','-v','ON_ERROR_STOP=1','-U','pcre','-d','pcre','-c',q)
-const report={scope:'Synthetic workload on disposable Docker volumes. Interleaved library writes, beta.5 Docker. 4 ingestion workers, first 125 searches then 4 workers 1800 s, 100 ms think time. No production sign-off.',project,driver:hash(read(new URL(import.meta.url))),compose:hash(read(dir+'/compose.yaml')),sdk:hash(read(sdk)),override:read(override,'utf8'),exit:1,started:new Date(),samples:[],first:[],mixed:[]}
-assert.equal(report.compose,'fd7fb7de1dc9a610f917c6ee73c6dc8f5990ebbfca17252be1b8ac50374d21bc')
+const report={scope:'Synthetic workload on disposable Docker volumes. Interleaved library writes, beta.6 Docker. 4 ingestion workers, first 125 searches then 4 workers 1800 s, 100 ms think time. No production sign-off.',project,driver:hash(read(new URL(import.meta.url))),compose:hash(read(dir+'/compose.yaml')),sdk:hash(read(sdk)),override:read(override,'utf8'),exit:1,started:new Date(),samples:[],first:[],mixed:[]}
+assert.equal(report.compose,'f3a9aaf9c9afc41e6b83429e5aabc564898f9cd4e60a961278c01251c8453ec4')
 assert.equal(compose('ps','-aq'),'')
 assert.equal(docker('volume','ls','-q','--filter','label=com.docker.compose.project='+project),'')
 const products=['冷链箱','周转筐','储液罐','包装袋','陶瓷件','防潮箱','铝型材','木托盘','棉织物','连接器']
@@ -208,7 +208,7 @@ try{
  console.log(project,override)
  compose('up','-d','--no-build','--wait','--wait-timeout','160')
  report.image=docker('inspect','--format','{{.Image}}',compose('ps','-q','api'))
- assert.equal(report.image,docker('image','inspect','--format','{{.Id}}','pcre-runtime:2.0.0-beta.5'))
+ assert.equal(report.image,docker('image','inspect','--format','{{.Id}}','pcre-runtime:2.0.0-beta.6'))
  report.limits=docker('inspect','--format','{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}',compose('ps','-q','postgres'))
  assert.equal(report.limits,'4000000000 4294967296')
  report.sync=sql("select current_setting('fsync'),current_setting('full_page_writes'),current_setting('synchronous_commit'),current_setting('wal_sync_method')")

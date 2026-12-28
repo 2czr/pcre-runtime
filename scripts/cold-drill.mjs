@@ -1,4 +1,4 @@
-// Disposable synthetic test only. Run with the beta.5 compose file and a preloaded release image.
+// Disposable synthetic test only. Run with the beta.6 compose file and a preloaded release image.
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -18,7 +18,7 @@ const compose = (...args) => docker('compose','-p',project,'-f',config,...args)
 const volumes = () => docker('volume','ls','-q','--filter','label=com.docker.compose.project='+project)
 assert.equal(compose('ps','-aq'),'')
 assert.equal(volumes(),'')
-const image = docker('image','inspect','--format','{{.Id}}','pcre-runtime:2.0.0-beta.5')
+const image = docker('image','inspect','--format','{{.Id}}','pcre-runtime:2.0.0-beta.6')
 assert.ok(['sha256:aea7dfa37a7e0b3a4bc346a7947f4899a42bad3a30d83b181740b6f86ce3b4a5',
   'sha256:233db4f9330621e422b9274003c433a536ce7392a607da746e1e1c0672850ca8'].includes(image))
 

@@ -25,11 +25,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name=pcre-runtime-2.0.0-beta.5
-          base=https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5
+          name=pcre-runtime-2.0.0-beta.6
+          base=https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.6
           if [[ "$DOWNLOAD" == true ]]; then
-            curl -fsSL --retry 3 "$base/$name-full-amd64-r2.zip" -o installer.zip
-            echo "c6aae84ed01c3af68493eb7accccb4e398411db82ba2359178037da9c87160a6  installer.zip" | sha256sum -c -
+            curl -fsSL --retry 3 "$base/$name-full-amd64.zip" -o installer.zip
+            echo "846a49f611c81fcb7210b245f00b423266bd513364159d75e826dc296438c0b9  installer.zip" | sha256sum -c -
             unzip -q installer.zip -d "full installation"
           else
             mkdir inputs

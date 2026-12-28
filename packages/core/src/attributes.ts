@@ -63,7 +63,7 @@ export function attributes(query: string): Attributes | undefined {
     }
   }
   if (facts.length && facts.length <= 6)
-    return { facts, requireConstraint: /约束|限制|注意事项/u.test(query) }
+    return { facts, requireConstraint: /约束|限制|注意事项|条件/u.test(query) }
 }
 
 const assignment =
@@ -102,7 +102,10 @@ export function factIdentity(fact:Fact,value:string){
   const scaled=BigInt(m[1]+(m[2]??'').padEnd(12,'0'))*BigInt(factors[m[3]])
   return (duration?'ms/':'bytes/')+scaled
 }
-export function valuesFor(body: string, fact: Fact) {
+// Only collect qualifiers attached to a proven assignment. A field name
+// such as 连接上限 or a different record's obligation is not a qualifier.
+const qualifier = /^(?:仅限|仅可|仅能|只允许|只能|限于|限在|限用|禁止|严禁|不得|不准|不可|必须|须|应当|至少|最多|务必|需要|要求|允许|不允许|保留|注意事项|约束|限制|条件|待确认|尚待|未决|待审批|尚未|未批准)/u
+export function valuesFor(body: string, fact: Fact, constraints?: Set<string>) {
   const name = compact(fact.name),
     key = compact(fact.key)
   const lines = body
@@ -110,8 +113,14 @@ export function valuesFor(body: string, fact: Fact) {
     .map(compact)
     .filter(Boolean)
   const values = new Set<string>()
-  const accept = (s?: string) => {
-    if (s && /[\p{L}\p{N}]/u.test(s) && !invalid.test(s)) values.add(s)
+  const accept = (s: string, index: number) => {
+    if (!/[\p{L}\p{N}]/u.test(s) || invalid.test(s)) return
+    values.add(s)
+    if (!constraints) return
+    const inline = lines[index].split(/[,，]/u).slice(1)
+    for (const clause of inline) if (qualifier.test(clause)) constraints.add(clause)
+    for (let j = index + 1; j < lines.length && qualifier.test(lines[j]); j++)
+      constraints.add(lines[j])
   }
   for (const [i, line] of lines.entries()) {
     if (!line.startsWith(name) || invalid.test(line)) continue
@@ -132,12 +141,12 @@ export function valuesFor(body: string, fact: Fact) {
           v,
         )
       )
-        accept(v)
+        accept(v, i)
     }
     if (!tail.startsWith(field)) continue
     const rest = tail.slice(field.length)
     const direct = rest.match(assignment)?.[1]
-    if (direct) accept(direct)
+    if (direct) accept(direct, i)
     if (!direct &&
       !/^(?:的)?(?:说明|背景|记录|详情|[\p{Script=Han}]{1,6}(?:说明|背景|记录|详情))?$/u.test(rest)
     )
@@ -148,7 +157,7 @@ export function valuesFor(body: string, fact: Fact) {
       const part=lines[j]
       const value=part.match(confirmation)?.[1]
       if(value){
-        accept(value)
+        accept(value, j)
         continue
       }
       if(!/^(?:备注|说明|说明文字|背景|详情|补充说明)$/u.test(part))break
@@ -247,11 +256,18 @@ export function qualifyAttributes<T extends { r: string; body: string }>(
   const chosen = new Set<T>()
   const missing: string[] = []
   const conflicts: { key: string; records: string[] }[] = []
+  let hasConstraint = false
   for (const fact of request.facts) {
     const byValue = new Map<string, T>()
-    for (const row of rows)
-      for (const value of valuesFor(row.body, fact))
-        if (!byValue.has(factIdentity(fact,value))) byValue.set(factIdentity(fact,value), row)
+    const qualifiers = new Map<string, T>()
+    for (const row of rows) {
+      const rules = new Set<string>()
+      for (const value of valuesFor(row.body, fact, rules)) {
+        const id = factIdentity(fact, value)
+        if (!byValue.has(id)) byValue.set(id, row)
+      }
+      for (const rule of rules) if (!qualifiers.has(rule)) qualifiers.set(rule, row)
+    }
     if (byValue.size !== 1) {
       missing.push(factLabel(fact))
       if (byValue.size > 1)
@@ -259,6 +275,11 @@ export function qualifyAttributes<T extends { r: string; body: string }>(
           key: factLabel(fact),
           records: [...new Set([...byValue.values()].map((row) => row.r))],
         })
+    } else if (qualifiers.size) {
+      // Equivalent values can have different restrictions. Preserve the
+      // complete authorized originals or report that the set cannot fit.
+      hasConstraint = true
+      for (const row of qualifiers.values()) chosen.add(row)
     } else chosen.add([...byValue.values()][0])
   }
   const empty = (kind: string) => ({
@@ -269,13 +290,7 @@ export function qualifyAttributes<T extends { r: string; body: string }>(
   })
   if (conflicts.length) return empty('conflict')
   if (!chosen.size) return empty('insufficient')
-  if (
-    chosen.size > limit ||
-    (request.requireConstraint &&
-      ![...chosen].some((r) =>
-        /(?:须|禁止|限|仅|应|保留|不得|不准|不可|至少|最多|要求|务必)/u.test(r.body),
-      ))
-  )
+  if (chosen.size > limit || (request.requireConstraint && !hasConstraint))
     return empty('incomplete')
   return { kind: missing.length ? 'partial' : 'attributes', rows: [...chosen], missing, conflicts }
 }

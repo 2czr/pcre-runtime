@@ -18,9 +18,9 @@ const stats=arr=>{
 }
 const [archive,destination,...extra]=process.argv.slice(2)
 assert.ok(archive&&destination&&(!extra.length||(extra.length===1&&extra[0]==='--offline')),
- 'Usage: node scripts/check-long-release.mjs <r2.zip> <new-report-directory> [--offline]')
-const path=resolve(archive), r2={hash:'c6aae84ed01c3af68493eb7accccb4e398411db82ba2359178037da9c87160a6'}
-assert.equal(hash(read(path)),r2.hash,'Expected the unmodified beta.5 r2 ZIP')
+ 'Usage: node scripts/check-long-release.mjs <full.zip> <new-report-directory> [--offline]')
+const path=resolve(archive), archiveInfo={hash:'846a49f611c81fcb7210b245f00b423266bd513364159d75e826dc296438c0b9'}
+assert.equal(hash(read(path)),archiveInfo.hash,'Expected the unmodified beta.6 ZIP')
 const label='long-release', root=resolve(destination)+'/'
 mkdirSync(resolve(destination))
 const dir=mkdtempSync(join(tmpdir(),'pcre-release-check-'))
@@ -32,7 +32,7 @@ const docker=(...a)=>exec('docker',...a)
 let instance
 const compose=(...a)=>docker('compose','-p',instance,'-f','compose.yaml',...a)
 function instanceName(){
- return read(join(dir,'.env'),'utf8').match(/^COMPOSE_PROJECT_NAME=(pcre-b5-[0-9a-f]{32})\r?\n/)[1]
+ return read(join(dir,'.env'),'utf8').match(/^COMPOSE_PROJECT_NAME=(pcre-b6-[0-9a-f]{32})\r?\n/)[1]
 }
 async function run(){
 if(windows)exec('tar.exe','-xf',path)
@@ -47,9 +47,9 @@ assert.equal(Object.keys(files).length,18)
 const ci=['ci','--ignore-scripts','--no-fund','--no-audit',...extra]
 if(windows)exec('cmd.exe','/d','/c','npm.cmd',...ci)
 else exec('npm',...ci)
-const release={version:'2.0.0-beta.5'}
+const release={version:'2.0.0-beta.6'}
 const tgz='pcre-runtime-'+release.version+'.tgz'
-assert.equal(files[tgz],'c78376b0b7109b210321c20395efe11a4118b6640f29e2173980dc9e46a06c4a')
+assert.equal(files[tgz],'93ba57a50cc4b3069e49671305b46cc1001eda666ead325b05cb64059e6cc921')
 const tar=windows?'tar.exe':'tar'
 mkdirSync(join(dir,'original'))
 exec(tar,'-xzf',tgz,'-C','original')
@@ -63,8 +63,8 @@ const assets=exec(tar,'-tzf',tgz).split(/\r?\n/).sort().map(relative=>{
  const file=relative.slice('package/'.length)
  return {file:'node_modules/pcre-runtime/'+file,sha:hash(read(join(original,file)))}
 })
-assert.equal(assets.length,98)
-for(const file of ['install.cmd','install.sh','compose.yaml','compose.policy.yaml','examples/approved-examples.mjs','scripts/seven-drill.mjs','tests/approved-examples.mjs'])assets.push({file,sha:files[file]})
+assert.equal(assets.length,99)
+for(const file of ['install.cmd','install.sh','compose.yaml','compose.policy.yaml','scripts/seven-drill.mjs','tests/approved-examples.mjs'])assets.push({file,sha:files[file]})
 assert.equal(new Set(assets.map(a=>a.file)).size,105)
 for(const [i,a] of assets.entries()){
  const b=read(join(dir,a.file))
@@ -81,8 +81,8 @@ const examples=[{request:'配置文件的大小是多少？',response:'请以已
 const rules=instructions.map(s=>exampleRule(s,examples))
 const tool={name:'review.inspect',description:'只读核对发布清单、文件摘要及字节数',parameters:{type:'object',properties:{file:{type:'string'}},required:['file']}}
 const ns={type:'namespace',name:'review',tools:[{...tool,type:'function',name:'inspect'}]}
-const report={label,started:new Date(),files,zip:r2.hash,driver:hash(read(new URL(import.meta.url))),assets,roles,rules,project,task,
- scope:'Actual beta.5 public r2 files and Docker. Two real stdio MCP servers with host adapter projections. Local read-only checks, no native UI, no external model, production or independent sign-off.',actors:[],rpc:[],exit:1}
+const report={label,started:new Date(),files,zip:archiveInfo.hash,driver:hash(read(new URL(import.meta.url))),assets,roles,rules,project,task,
+ scope:'Actual beta.6 public installer files and Docker. Two real stdio MCP servers with host adapter projections. Local read-only checks, no native UI, no external model, production or independent sign-off.',actors:[],rpc:[],exit:1}
 const journal=root+label+'-journal.jsonl'
 write(journal,JSON.stringify({assets,rules,driver:report.driver})+'\n',{flag:'wx'})
 let address,adminKey,stage='start'
@@ -331,7 +331,7 @@ try{
 }finally{
  const stops=await Promise.allSettled(actors.map(a=>a.close?.()))
  if(stops.some(s=>s.status==='rejected'))report.exit=1
- if(instance&&/^pcre-b5-[a-f0-9]{32}$/.test(instance)){
+ if(instance&&/^pcre-b6-[a-f0-9]{32}$/.test(instance)){
   compose('down','-v','--timeout','30')
   report.cleaned=compose('ps','-aq')===''&&docker('volume','ls','-q','--filter','label=com.docker.compose.project='+instance)===''
   if(!report.cleaned)report.exit=1

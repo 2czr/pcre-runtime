@@ -54,7 +54,7 @@ export function attributes(query) {
         }
     }
     if (facts.length && facts.length <= 6)
-        return { facts, requireConstraint: /约束|限制|注意事项/u.test(query) };
+        return { facts, requireConstraint: /约束|限制|注意事项|条件/u.test(query) };
 }
 const assignment = /^(?:(?:调整|修订|更正|更新|修改|变更|现行|最新|已确认|当前|目前|现)\s*)?(?:为|是|[:：=])\s*([^，,。；;\n]+)/u;
 const invalid = /草稿|作废|旧版|待定|未设置|尚未|过期|预览|取消|未确认|未批准|未知|缺失|不详|暂无|待核实|未登记|未配置|假设|示例值|可能是|不是|并非|[?？]|是否|多少|什么|哪个|(?:吗|么|呢|吧)\s*$|^(?:null|undefined|unknown|pending)$/iu;
@@ -93,16 +93,28 @@ export function factIdentity(fact, value) {
     const scaled = BigInt(m[1] + (m[2] ?? '').padEnd(12, '0')) * BigInt(factors[m[3]]);
     return (duration ? 'ms/' : 'bytes/') + scaled;
 }
-export function valuesFor(body, fact) {
+// Only collect qualifiers attached to a proven assignment. A field name
+// such as 连接上限 or a different record's obligation is not a qualifier.
+const qualifier = /^(?:仅限|仅可|仅能|只允许|只能|限于|限在|限用|禁止|严禁|不得|不准|不可|必须|须|应当|至少|最多|务必|需要|要求|允许|不允许|保留|注意事项|约束|限制|条件|待确认|尚待|未决|待审批|尚未|未批准)/u;
+export function valuesFor(body, fact, constraints) {
     const name = compact(fact.name), key = compact(fact.key);
     const lines = body
         .split(/[\n。；;]/u)
         .map(compact)
         .filter(Boolean);
     const values = new Set();
-    const accept = (s) => {
-        if (s && /[\p{L}\p{N}]/u.test(s) && !invalid.test(s))
-            values.add(s);
+    const accept = (s, index) => {
+        if (!/[\p{L}\p{N}]/u.test(s) || invalid.test(s))
+            return;
+        values.add(s);
+        if (!constraints)
+            return;
+        const inline = lines[index].split(/[,，]/u).slice(1);
+        for (const clause of inline)
+            if (qualifier.test(clause))
+                constraints.add(clause);
+        for (let j = index + 1; j < lines.length && qualifier.test(lines[j]); j++)
+            constraints.add(lines[j]);
     };
     for (const [i, line] of lines.entries()) {
         if (!line.startsWith(name) || invalid.test(line))
@@ -120,14 +132,14 @@ export function valuesFor(body, fact) {
         if (inverted?.endsWith(field)) {
             const v = inverted.slice(0, -field.length).replace(/的$/u, '');
             if (/^[+-]?(?:\d+(?:\.\d+)?(?:[a-z%]+|毫秒|分钟|小时|秒|天|周|月|年|个|次|条|件)?|[a-z][\w.-]*)$/iu.test(v))
-                accept(v);
+                accept(v, i);
         }
         if (!tail.startsWith(field))
             continue;
         const rest = tail.slice(field.length);
         const direct = rest.match(assignment)?.[1];
         if (direct)
-            accept(direct);
+            accept(direct, i);
         if (!direct &&
             !/^(?:的)?(?:说明|背景|记录|详情|[\p{Script=Han}]{1,6}(?:说明|背景|记录|详情))?$/u.test(rest))
             continue;
@@ -137,7 +149,7 @@ export function valuesFor(body, fact) {
             const part = lines[j];
             const value = part.match(confirmation)?.[1];
             if (value) {
-                accept(value);
+                accept(value, j);
                 continue;
             }
             if (!/^(?:备注|说明|说明文字|背景|详情|补充说明)$/u.test(part))
@@ -241,12 +253,21 @@ export function qualifyAttributes(request, rows, limit) {
     const chosen = new Set();
     const missing = [];
     const conflicts = [];
+    let hasConstraint = false;
     for (const fact of request.facts) {
         const byValue = new Map();
-        for (const row of rows)
-            for (const value of valuesFor(row.body, fact))
-                if (!byValue.has(factIdentity(fact, value)))
-                    byValue.set(factIdentity(fact, value), row);
+        const qualifiers = new Map();
+        for (const row of rows) {
+            const rules = new Set();
+            for (const value of valuesFor(row.body, fact, rules)) {
+                const id = factIdentity(fact, value);
+                if (!byValue.has(id))
+                    byValue.set(id, row);
+            }
+            for (const rule of rules)
+                if (!qualifiers.has(rule))
+                    qualifiers.set(rule, row);
+        }
         if (byValue.size !== 1) {
             missing.push(factLabel(fact));
             if (byValue.size > 1)
@@ -254,6 +275,13 @@ export function qualifyAttributes(request, rows, limit) {
                     key: factLabel(fact),
                     records: [...new Set([...byValue.values()].map((row) => row.r))],
                 });
+        }
+        else if (qualifiers.size) {
+            // Equivalent values can have different restrictions. Preserve the
+            // complete authorized originals or report that the set cannot fit.
+            hasConstraint = true;
+            for (const row of qualifiers.values())
+                chosen.add(row);
         }
         else
             chosen.add([...byValue.values()][0]);
@@ -268,9 +296,7 @@ export function qualifyAttributes(request, rows, limit) {
         return empty('conflict');
     if (!chosen.size)
         return empty('insufficient');
-    if (chosen.size > limit ||
-        (request.requireConstraint &&
-            ![...chosen].some((r) => /(?:须|禁止|限|仅|应|保留|不得|不准|不可|至少|最多|要求|务必)/u.test(r.body))))
+    if (chosen.size > limit || (request.requireConstraint && !hasConstraint))
         return empty('incomplete');
     return { kind: missing.length ? 'partial' : 'attributes', rows: [...chosen], missing, conflicts };
 }

@@ -1,6 +1,6 @@
 name: pcre-runtime
 x-service: &service
-  image: pcre-runtime:2.0.0-beta.5
+  image: pcre-runtime:2.0.0-beta.6
   pull_policy: never
   read_only: true
   security_opt:

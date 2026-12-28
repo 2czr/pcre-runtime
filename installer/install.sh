@@ -3,20 +3,20 @@ set -eu
 cd "$(dirname "$0")"
 unset COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES COMPOSE_DISABLE_ENV_FILE
 export COMPOSE_FILE=compose.yaml
-image=pcre-runtime:2.0.0-beta.5
-file=pcre-runtime-2.0.0-beta.5-linux-amd64.tar.gz
-printf '%s  %s\n' 'fd7fb7de1dc9a610f917c6ee73c6dc8f5990ebbfca17252be1b8ac50374d21bc' compose.yaml '@POLICY_SHA256@' compose.policy.yaml '818790e4dabb508631db292e125504dc4a2b7ec23082433b53e1f0114b551ebd' "$file" | sha256sum -c -
+image=pcre-runtime:2.0.0-beta.6
+file=pcre-runtime-2.0.0-beta.6-linux-amd64.tar.gz
+printf '%s  %s\n' 'f3a9aaf9c9afc41e6b83429e5aabc564898f9cd4e60a961278c01251c8453ec4' compose.yaml '@POLICY_SHA256@' compose.policy.yaml '4bc4b4920ea0886d5f1e119625361cd76e9750295cfc1e473729ef78bb944b5b' "$file" | sha256sum -c -
 if [ ! -e .env ]; then
   port=${PCRE_HOST_PORT:-43872}
   printf '%s\n' "$port" | grep -Exq '0|[1-9][0-9]{0,4}' && [ "$port" -le 65535 ] || { echo "Invalid PCRE_HOST_PORT" >&2; exit 1; }
   id=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-  (set -C; printf 'COMPOSE_PROJECT_NAME=pcre-b5-%s\nPCRE_HOST_PORT=%s\n' "$id" "$port" > .env)
+  (set -C; printf 'COMPOSE_PROJECT_NAME=pcre-b6-%s\nPCRE_HOST_PORT=%s\n' "$id" "$port" > .env)
 fi
 # Never evaluate an environment file as a script.
 test -f .env && test ! -L .env || exit 1
 project=$(sed -n '1s/^COMPOSE_PROJECT_NAME=//p' .env)
 port=$(sed -n '2s/^PCRE_HOST_PORT=//p' .env)
-printf '%s\n' "$project" | grep -Exq 'pcre-b5-[0-9a-f]{32}'
+printf '%s\n' "$project" | grep -Exq 'pcre-b6-[0-9a-f]{32}'
 printf '%s\n' "$port" | grep -Exq '0|[1-9][0-9]{0,4}'
 [ "$port" -le 65535 ]
 printf 'COMPOSE_PROJECT_NAME=%s\nPCRE_HOST_PORT=%s\n' "$project" "$port" | cmp - .env
@@ -25,7 +25,7 @@ docker compose version
 docker info --format '{{.OSType}} {{.Architecture}}' | grep -Exq 'linux (x86_64|amd64)' || { echo "Linux amd64 Docker required" >&2; exit 1; }
 if ! docker image inspect "$image" >/dev/null 2>&1; then docker load --input "$file"; fi
 case $(docker image inspect --format '{{.Id}}' "$image") in
-  'sha256:aea7dfa37a7e0b3a4bc346a7947f4899a42bad3a30d83b181740b6f86ce3b4a5'|'sha256:233db4f9330621e422b9274003c433a536ce7392a607da746e1e1c0672850ca8') ;;
+  'sha256:1929fa94b418da785b9ea415723b3c4c9c8c886693adeb22a73a13f726a8b0b5'|'sha256:57c119e1f32ab10b9246da95c9cbd442712ba69e0b8d8551ae591a186317f034') ;;
   *) echo "Unexpected Docker image. No containers started." >&2; exit 1 ;;
 esac
 set -- -f compose.yaml

@@ -10,7 +10,7 @@ export type Attributes = {
 export declare function attributes(query: string): Attributes | undefined;
 export declare const compact: (s: string) => string;
 export declare function factIdentity(fact: Fact, value: string): string;
-export declare function valuesFor(body: string, fact: Fact): Set<string>;
+export declare function valuesFor(body: string, fact: Fact, constraints?: Set<string>): Set<string>;
 export declare const factLabel: (f: Fact) => string;
 type Chunk = {
     r: string;
