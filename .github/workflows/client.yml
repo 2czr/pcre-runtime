@@ -5,6 +5,7 @@ on:
     paths:
       - examples/**
       - tests/**
+      - scripts/cold-drill.mjs
       - modules/**
       - packages/**
       - .github/workflows/client.yml
@@ -44,5 +45,39 @@ jobs:
           echo '{"private":true}' > package.json
           npm install --ignore-scripts --no-audit --no-fund "./$file"
           node --input-type=module -e "import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';assert.equal(JSON.parse(readFileSync('node_modules/pcre-runtime/package.json')).version,'2.0.0-beta.4')"
-          node --test tests/count.mjs tests/tool-text.mjs tests/budget.mjs tests/compacted-history.mjs
+          node --test tests/count.mjs tests/tool-text.mjs tests/budget.mjs tests/compacted-history.mjs tests/cold-storage.mjs
           npx --no-install pcre-cli --help
+
+  cold-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check cold storage against the published installer and SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d)
+          mkdir "$dir/scripts" "$dir/examples"
+          cp scripts/cold-drill.mjs "$dir/scripts/"
+          cp examples/cold-storage.mjs "$dir/examples/"
+          cp npm.sha256 "$dir/"
+          cd "$dir"
+          base=https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4
+          zip=pcre-runtime-2.0.0-beta.4-docker-amd64-r3.zip
+          client=pcre-runtime-2.0.0-beta.4.tgz
+          for file in "$zip" "$client"; do
+            curl -fsSL --retry 3 -o "$file" "$base/$file"
+          done
+          echo "1d26aa6e052758b82747a52d35c62f6b6828b82574163ad11997fb9872ca1ef3  $zip" | sha256sum -c -
+          sha256sum -c npm.sha256
+          unzip -q "$zip" compose.yaml pcre-runtime-2.0.0-beta.4-linux-amd64.tar.gz
+          docker load -i pcre-runtime-2.0.0-beta.4-linux-amd64.tar.gz
+          echo '{"private":true}' > package.json
+          npm install --ignore-scripts --no-audit --no-fund "./$client"
+          node scripts/cold-drill.mjs compose.yaml

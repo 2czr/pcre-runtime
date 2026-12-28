@@ -125,3 +125,40 @@ export function startReview(thread, project, historyLibrary) {
 每轮增加一次归档写入，丢弃或缩短前还要回读。此示例用于保持连续性，未证明节省实付费用或降低延迟。
 
 相同的问题可以多次提交。每次提交使用本次 turn/started 的唯一轮次 ID，每次压缩也使用新的条目 ID。两个 ID 都必须为非空字符串。若通知重放、最后一条用户消息与当前问题不符，或在等待归档时出现不匹配的压缩事件，宿主将停止本轮。已经提交的归档可能保留，不能把它视为模型请求已发送。
+
+## 附件和大型工具结果的冷存储
+
+[冷存储示例](cold-storage.mjs)适用于受信任的本地宿主。把此文件复制到安装了 beta.4 SDK 的宿主。数据库只保存任务绑定的归档记录，正文包含类型、事件、字节数和 SHA-256。文件字节不写入上下文，也不会自动交给模型。需要读取时，宿主应从本地任务记录取得对应的句柄、目录及密钥。
+
+```js
+import { local } from 'pcre-runtime/sdk'
+import { coldStorage } from './cold-storage.mjs'
+
+export async function retainAttachment(host, authorizedBuffer) {
+  const client = local()
+  const scope = {
+    project: host.project, task: host.task, library: host.historyLibrary,
+    key: await host.loadArchiveKey(), directory: host.privateDirectory,
+  }
+  const archive = await coldStorage(client, scope)
+  const handle = await archive.save({
+    kind: 'attachment', event: host.eventId, bytes: authorizedBuffer,
+  })
+  await host.retainReceipt(handle)
+  await archive.copyTo(handle, host.backupDirectory)
+  return handle
+}
+
+export async function recoverAttachment(client, scope, handle, backupDirectory, emptyDirectory) {
+  const backup = await coldStorage(client, { ...scope, directory: backupDirectory })
+  await backup.copyTo(handle, emptyDirectory)
+  const recovered = await coldStorage(client, { ...scope, directory: emptyDirectory })
+  return recovered.read(handle)
+}
+```
+
+- 宿主负责取得源数据的访问授权，指定固定的身份、任务、库和事件。禁止从模型、网页或工具返回中取路径、密钥或句柄。可用 attachment 或 tool-result，单对象接收 0 至 64 MiB 的 Buffer，读写时会在内存中保留多份数据。调用方应限制并发。
+- 使用独立生成并持久保管的 32 字节随机密钥 Buffer。密钥和句柄需要在换机后仍能找回。使用现有的私有绝对目录，父目录也要受宿主管理。Linux 目录权限设为 0700，Windows 需设置仅宿主可访问的 ACL。底层文件系统须支持硬链接。将密钥与数据备份分开保管。
+- 使用 [Node.js 的 AES-256-GCM 接口](https://nodejs.org/api/crypto.html)，写入时生成随机 12 字节 nonce，绑定任务和归档回执。读取和备份会核验当前权限、来源、版本、摘要和认证标签。交付前仍须核实接收者。撤权阻止通过该接口继续读取，无法收回已经交付的副本，也不会自动擦除磁盘文件或备份。
+- 两处写入不构成原子事务。若首次写入中断，应使用相同事件、数据和密钥重试。已存在的对象必须通过校验，损坏时不会覆盖，请在空目录恢复。备份需同时保留 PCRE 数据库和身份配置。只复制密文无法恢复归档记录。保留期限与备份清理由宿主执行，勿将目录加入版本控制。
+- 对应的 [Docker 复跑脚本](../scripts/cold-drill.mjs)使用独立临时项目及随机测试数据。脚本只接受匹配的 r3 Compose 文件及已加载的 beta.4 镜像。
