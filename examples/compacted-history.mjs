@@ -14,7 +14,7 @@ export function compactedHistory(client, binding, projectResponses) {
     typeof projectResponses === 'function', 'invalid history binding')
   binding = { ...binding }
   const scope = { project, library, task: sha(thread) }
-  const records = [], approved = new Set(), seen = new Set()
+  const records = [], approved = new Set(), seen = new Set(), turnIds = new Set()
   let offset = 0, pending, busy = false, closed = false, invalid = false
 
   const live = () => check(!closed && !invalid, 'inactive history')
@@ -34,15 +34,20 @@ export function compactedHistory(client, binding, projectResponses) {
     if (closed || params?.threadId !== thread) return
     if (method === 'turn/started') {
       const id = params.turn?.id
-      if (!pending || busy || pending.turnId || typeof id !== 'string' || !id) invalid = true
-      else pending.turnId = id
+      if (!pending || busy || pending.turnId || typeof id !== 'string' || !id.trim() || turnIds.has(id)) {
+        invalid = true
+        return
+      }
+      turnIds.add(id)
+      pending.turnId = id
       return
     }
     if (params.item?.type !== 'contextCompaction' ||
       !['item/started', 'item/completed'].includes(method)) return
     const { turnId, item } = params
-    if (!pending || busy || !turnId || turnId !== pending.turnId || !item.id) { invalid = true; return }
-    const key = JSON.stringify([turnId, item.id])
+    if (!pending || busy || !turnId || turnId !== pending.turnId ||
+      typeof item.id !== 'string' || !item.id.trim()) { invalid = true; return }
+    const key = item.id
     if (method === 'item/started') {
       if (pending.started || pending.completed || seen.has(key)) invalid = true
       pending.started = key
@@ -86,6 +91,8 @@ export function compactedHistory(client, binding, projectResponses) {
           positions.push(pos)
         }
       }
+      check(positions.length && positions.at(-1) === body.input.findLastIndex(m => m?.role === 'user'),
+        'unbound current turn')
       const first = records.length + 1 - keys.length
       check(first >= offset && keys.at(-1) === pending.digest &&
         keys.slice(0,-1).every((key,i) => records[first+i].digest === key),
@@ -120,6 +127,7 @@ export function compactedHistory(client, binding, projectResponses) {
       const turns = keys.filter((_,i) => !omit.has(first+i))
       const event = sha(JSON.stringify(['codex-user', records.length]))
       const rec = await client.call({op:'archive', ...scope, role:'user', event, body:pending.text})
+      live()
       check(rec.verified && rec.record && rec.version && rec.digest === pending.digest, 'archive mismatch')
       const result = await projectResponses({...body,input}, client, {...binding, thread, project, library, turns})
       live()
@@ -142,6 +150,7 @@ export function compactedHistory(client, binding, projectResponses) {
     pending = undefined
     approved.clear()
     seen.clear()
+    turnIds.clear()
     records.length = 0
   }
   return { begin, notice, projectRequest, readTurn, close }

@@ -29,19 +29,21 @@ function fixture(window = 32768) {
     projected.push(turns)
     return body
   })
-  const begin = (text, options) => {
+  let serial=0, current
+  const begin = (text, options, id='turn-'+(++serial)) => {
+    current=id
     history.begin(text,options)
-    history.notice({method:'turn/started',params:{threadId:'session',turn:{id:'turn'}}})
+    history.notice({method:'turn/started',params:{threadId:'session',turn:{id}}})
   }
   const post = async (...texts) => {
     begin(texts.at(-1))
     return history.projectRequest(envelope(...texts))
   }
-  function notice(action,id='id',threadId='session',turnId='turn') {
+  function notice(action,id='id',threadId='session',turnId=current) {
     history.notice({method:'item/'+action,params:{threadId,turnId,item:{type:'contextCompaction',id}}})
   }
   function compact(id) { notice('started',id); notice('completed',id) }
-  return {begin,history,post,notice,compact,rows,projected}
+  return {client,begin,history,post,notice,compact,rows,projected}
 }
 
 test('keep the exact suffix and verify evicted originals without reinjection', async()=>{
@@ -126,4 +128,54 @@ test('never shorten an unapproved original or current task to fit',async()=>{
 test('reject a boundary inside an instruction',()=>{
   const h=fixture()
   assert.throws(()=>h.begin('Keep this intact.\ncode',{excerptStart:6}),/boundary/)
+})
+
+test('a repeated question is a new turn with its own retrievable record',async()=>{
+  const h=fixture()
+  await h.post('again')
+  await h.post('again','again')
+  h.begin('again')
+  h.compact()
+  const outcome=await h.history.projectRequest(envelope('again','again'))
+  assert.equal(outcome.dropped,1)
+  assert.equal(h.rows.size,3)
+  for(let i=0;i<3;i++)assert.equal(await h.history.readTurn(i),'again')
+})
+
+test('a replayed turn start cannot authorize a new compaction',async()=>{
+  const h=fixture()
+  await h.post('a')
+  h.begin('b',undefined,'turn-1')
+  h.compact('fresh-item')
+  await assert.rejects(h.history.projectRequest(envelope('b')),/inactive/)
+  assert.equal(h.rows.size,1)
+})
+
+test('reject an invalid compaction item ID before archiving',async()=>{
+  const h=fixture()
+  await h.post('a')
+  h.begin('b')
+  h.compact({id:'not a string'})
+  await assert.rejects(h.history.projectRequest(envelope('b')),/inactive/)
+  assert.equal(h.rows.size,1)
+})
+
+test('unknown user text after the current turn must fail before archiving',async()=>{
+  const h=fixture()
+  h.begin('question')
+  await assert.rejects(h.history.projectRequest(envelope('question','unexpected')),/current turn/)
+  assert.equal(h.rows.size,0)
+  assert.equal(h.projected.length,0)
+})
+
+test('a late invalid notice during an archive must stop projection',async()=>{
+  const h=fixture()
+  const call=h.client.call
+  h.client.call=async x=>{
+    const reply=await call(x)
+    h.notice('started','late')
+    return reply
+  }
+  await assert.rejects(h.post('a'),/inactive/)
+  assert.equal(h.projected.length,0)
 })
