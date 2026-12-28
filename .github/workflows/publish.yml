@@ -27,4 +27,43 @@ jobs:
           curl --fail --location --retry 3 --output pcre-runtime-2.0.0-beta.4.tgz https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/pcre-runtime-2.0.0-beta.4.tgz
           sha256sum -c npm.sha256
       - name: Publish using npm trusted publishing
-        run: npm publish ./pcre-runtime-2.0.0-beta.4.tgz --ignore-scripts --tag beta --access public --registry=https://registry.npmjs.org/ --provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=$(mktemp)
+          trap 'rm -f -- "$report"' EXIT
+          # npm collapses several OIDC failures into ENEEDAUTH. Only emit fixed
+          # stage labels and HTTP status numbers, never URLs or response bodies.
+          if npm publish ./pcre-runtime-2.0.0-beta.4.tgz --ignore-scripts --tag beta --access public --registry=https://registry.npmjs.org/ --provenance --loglevel=verbose >"$report" 2>&1; then
+            echo "npm accepted beta.4"
+          else
+            status=$?
+            if grep -q "Failed to fetch id_token from GitHub" "$report"; then
+              echo "GitHub identity request failed"
+            elif grep -q "Failed token exchange request" "$report"; then
+              echo "npm rejected the GitHub identity exchange or the request failed"
+            elif grep -q "Successfully retrieved and set token" "$report"; then
+              echo "npm issued a token but publication failed"
+            else
+              echo "npm publish failed with no recognized identity event"
+            fi
+            grep -Eo "^npm error code E[A-Z0-9_]+$" "$report" || true
+            sed -nE 's@^npm http fetch POST ([0-9]{3}) https://registry[.]npmjs[.]org/-/npm/v1/oidc/token/exchange/package/pcre-runtime( .*)?$@npm identity exchange HTTP \1@p' "$report"
+            exit "$status"
+          fi
+      - name: Verify the registry version, tag and tarball integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          expected="sha512-$(openssl dgst -sha512 -binary pcre-runtime-2.0.0-beta.4.tgz | openssl base64 -A)"
+          for delay in 0 3 8 15 30; do
+            sleep "$delay"
+            if actual=$(npm view pcre-runtime@beta dist.integrity --registry=https://registry.npmjs.org/ --prefer-online --fetch-retries=0) &&
+              [[ "$actual" == "$expected" ]] &&
+              [[ "$(npm view pcre-runtime@beta version --registry=https://registry.npmjs.org/ --prefer-online --fetch-retries=0)" == "2.0.0-beta.4" ]]; then
+              echo "Verified pcre-runtime@beta 2.0.0-beta.4 integrity"
+              exit 0
+            fi
+          done
+          echo "Registry verification failed"
+          exit 1
