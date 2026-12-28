@@ -2,24 +2,24 @@
 
 PCRE 是面向 Codex 和 DSH 的本机上下文管理服务。规则、当前对话、历史、工具、知识索引、工作区和管理控制共用一套授权与审计机制。服务使用 PostgreSQL 16，提供 Web 控制台、HTTP API、Node.js SDK、CLI 和 MCP 入口。
 
-当前预发布版本为 `2.0.0-beta.6`。本包不含业务记录、账号、模型权重或供应商密钥。默认运行无需调用外部模型。
+当前预发布版本为 `2.0.0-beta.7`。本包不含业务记录、账号、模型权重或供应商密钥。默认运行无需调用外部模型。
 
-beta.6 修复了多份授权材料数值相同但附带不同限制时可能漏掉限制的问题。核验时会保留带有互补限制的原文。约束识别覆盖紧随字段声明的明确短句，复杂长文仍需核对来源。
+beta.7 更新冷存储演练的镜像与配置校验，保留了 beta.6 的跨库修复。该修复解决了多份授权材料数值相同但附带不同限制时可能漏掉限制的问题。核验时会保留带有互补限制的原文。约束识别覆盖紧随字段声明的明确短句，复杂长文仍需核对来源。
 
 ## 免 Git 安装
 
-使用 Linux amd64 容器的 Docker 用户可直接[下载 Docker 完整安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.6/pcre-runtime-2.0.0-beta.6-full-amd64.zip)。先核对 [安装包的 SHA-256](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.6/pcre-runtime-2.0.0-beta.6-full-amd64.zip.sha256)，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
+使用 Linux amd64 容器的 Docker 用户可直接[下载 Docker 完整安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.7/pcre-runtime-2.0.0-beta.7-full-amd64.zip)。先核对 [安装包的 SHA-256](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.7/pcre-runtime-2.0.0-beta.7-full-amd64.zip.sha256)，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
 
 - Windows PowerShell 执行 `./install.cmd`。
 - Linux 执行 `sh install.sh`。
 
 默认访问 http://127.0.0.1:43872/ 。首次运行前可用 PCRE_HOST_PORT 指定空闲端口，设为 0 则由 Docker 自动选择。安装器使用独立的 Compose 项目，保留解压目录和其中的 `.env` 文件可以再次启动同一实例。目录中附有停服、访问凭据和自测说明。
 
-完整包同时提供 beta.6 镜像、已校验的客户端 tgz、锁定依赖和宿主示例。Docker 服务无需本机 Node.js。需要接入宿主时，可在完整包解压目录运行 `npm ci --ignore-scripts --no-audit --no-fund`，再用 `node scripts/seven-drill.mjs --approved-examples` 分别验证 DSH 和 Codex。首次安装依赖需要网络或本地缓存。演练使用独立的临时项目。
+完整包同时提供 beta.7 镜像、已校验的客户端 tgz、锁定依赖和宿主示例。Docker 服务无需本机 Node.js。需要接入宿主时，可在完整包解压目录运行 `npm ci --ignore-scripts --no-audit --no-fund`，再用 `node scripts/seven-drill.mjs --approved-examples` 分别验证 DSH 和 Codex。首次安装依赖需要网络或本地缓存。演练使用独立的临时项目。
 
-**从 beta.5 切换时**，请保留旧目录、数据卷和配置，在空目录和空闲端口验证新版本。不要直接覆盖旧安装器。详见[安装和回退](installer/README.md)。
+**从 beta.5 或 beta.6 切换时**，请保留旧目录、数据卷和配置，在空目录和空闲端口验证新版本。不要直接覆盖旧安装器。详见[安装和回退](installer/README.md)。
 
-beta.6 包含七分区联动验收、按身份绑定的策略文件和数据库启动等待。Docker 引擎重启时，API 遇到数据库未就绪或连接超时会等待并重试约 90 秒。认证失败直接报错。旧版安装目录不会自动更新。
+beta.7 包含七分区联动验收、按身份绑定的策略文件和数据库启动等待。Docker 引擎重启时，API 遇到数据库未就绪或连接超时会等待并重试约 90 秒。认证失败直接报错。旧版安装目录不会自动更新。
 
 ## 从 Git 源码安装 Docker 版
 
@@ -34,7 +34,7 @@ docker compose exec -T api node modules/cli/dist/index.js accept
 
 打开 [本机控制台](http://127.0.0.1:43872/)。验收命令写入测试记录，检查读回、检索、上下文注入和撤权，成功返回 `revoked` 为 true。服务状态可用 `docker compose ps` 查看。secret 与 init 是一次性任务，完成后正常退出。数据库没有发布主机端口。
 
-[下载发布文件](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.6)也可以获得安装包。安装目录的 `compose.yaml` 读取 `PCRE_HOST_PORT`，默认使用 43872。多个实例需使用不同端口和 Compose 项目名。
+[下载发布文件](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.7)也可以获得安装包。安装目录的 `compose.yaml` 读取 `PCRE_HOST_PORT`，默认使用 43872。多个实例需使用不同端口和 Compose 项目名。
 
 ### 访问权限与持久化
 
@@ -55,7 +55,7 @@ docker compose exec -T api node docker/identity.mjs dsh
 需要 Node.js 22.14 或更高版本。使用 GitHub 发布的 npm 压缩包可直接安装客户端。
 
 ```sh
-npm install --ignore-scripts https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.6/pcre-runtime-2.0.0-beta.6.tgz
+npm install --ignore-scripts https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.7/pcre-runtime-2.0.0-beta.7.tgz
 npx --no-install pcre-cli --help
 ```
 
@@ -147,10 +147,10 @@ node node_modules/pcre-runtime/scripts/seven-drill.mjs
 
 ### 双身份各跑 105 轮
 
-在本仓库的 main 分支根目录运行下面的命令。准备 [完整安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.6/pcre-runtime-2.0.0-beta.6-full-amd64.zip)、Node.js 22.14 以上、npm 和支持 Linux amd64 的 Docker Compose。Windows 使用系统 tar，Linux 还需要 unzip。报告目录必须尚未创建。
+在本仓库的 main 分支根目录运行下面的命令。准备 [完整安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.7/pcre-runtime-2.0.0-beta.7-full-amd64.zip)、Node.js 22.14 以上、npm 和支持 Linux amd64 的 Docker Compose。Windows 使用系统 tar，Linux 还需要 unzip。报告目录必须尚未创建。
 
 ```sh
-node scripts/check-long-release.mjs pcre-runtime-2.0.0-beta.6-full-amd64.zip reports
+node scripts/check-long-release.mjs pcre-runtime-2.0.0-beta.7-full-amd64.zip reports
 ```
 
 脚本会检查安装包摘要、安装锁定的依赖，启动隔离的服务和两套 MCP 进程。Codex 与 DSH 适配器各核对 105 份文件，第 50 轮后更换规则并重启服务。测试会回读历史和工具结果，核对不同身份的隔离、分区限额回滚、任务结束、撤权及分页审计。执行结束后清理本次容器和数据卷，保留 `reports/long-release.json` 和逐轮日志。若 npm 依赖已有本地缓存，可追加 `--offline`。Docker 仍可能需要拉取数据库镜像。

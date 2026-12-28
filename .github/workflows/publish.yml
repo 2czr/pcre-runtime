@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 29cc4115b9076b34b2711ca13605c26a571cdded
+          ref: refs/tags/v2.0.0-beta.7
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -28,16 +28,15 @@ jobs:
           git diff --exit-code -- modules
       - name: Check the exact GitHub release tarball
         run: |
-          curl --fail --location --retry 3 --output pcre-runtime-2.0.0-beta.6.tgz https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.6/pcre-runtime-2.0.0-beta.6.tgz
+          curl --fail --location --retry 3 --output pcre-runtime-2.0.0-beta.7.tgz https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.7/pcre-runtime-2.0.0-beta.7.tgz
           sha256sum -c npm.sha256
       - name: Match the release to its tag and verify what npm will publish
         shell: bash
         run: |
           set -euo pipefail
-          file=pcre-runtime-2.0.0-beta.6.tgz
+          file=pcre-runtime-2.0.0-beta.7.tgz
           tmp=$(mktemp -d)
-          test "$(git rev-parse HEAD)" = 29cc4115b9076b34b2711ca13605c26a571cdded
-          test "$(git rev-parse HEAD)" = "$(git ls-remote --refs https://github.com/2czr/pcre-runtime.git refs/tags/v2.0.0-beta.6 | cut -f1)"
+          test "$(git rev-parse HEAD)" = "$(git ls-remote --refs https://github.com/2czr/pcre-runtime.git refs/tags/v2.0.0-beta.7 | cut -f1)"
           npm pack --dry-run --ignore-scripts --json > "$tmp/source.json"
           npm publish "./$file" --dry-run --ignore-scripts --tag beta --access public --registry=https://registry.npmjs.org/ --json > "$tmp/npm.json"
           tar -xzf "$file" -C "$tmp"
@@ -51,7 +50,7 @@ jobs:
           const pkg = report['pcre-runtime'] ?? report
           for (const p of [src,pkg]) {
             assert.equal(p.name,'pcre-runtime')
-            assert.equal(p.version,'2.0.0-beta.6')
+            assert.equal(p.version,'2.0.0-beta.7')
             assert.equal(p.files.length,99)
           }
           assert.equal(pkg.integrity,'sha512-'+createHash('sha512').update(read(filename)).digest('base64'))
@@ -72,8 +71,8 @@ jobs:
           trap 'rm -f -- "$report"' EXIT
           # npm collapses several OIDC failures into ENEEDAUTH. Only emit fixed
           # stage labels and HTTP status numbers, never URLs or response bodies.
-          if npm publish ./pcre-runtime-2.0.0-beta.6.tgz --ignore-scripts --tag beta --access public --registry=https://registry.npmjs.org/ --provenance --loglevel=verbose >"$report" 2>&1; then
-            echo "npm accepted beta.6"
+          if npm publish ./pcre-runtime-2.0.0-beta.7.tgz --ignore-scripts --tag beta --access public --registry=https://registry.npmjs.org/ --provenance --loglevel=verbose >"$report" 2>&1; then
+            echo "npm accepted beta.7"
           else
             status=$?
             if grep -q "Failed to fetch id_token from GitHub" "$report"; then
@@ -93,13 +92,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected="sha512-$(openssl dgst -sha512 -binary pcre-runtime-2.0.0-beta.6.tgz | openssl base64 -A)"
+          expected="sha512-$(openssl dgst -sha512 -binary pcre-runtime-2.0.0-beta.7.tgz | openssl base64 -A)"
           for delay in 0 3 8 15 30; do
             sleep "$delay"
             if actual=$(npm view pcre-runtime@beta dist.integrity --registry=https://registry.npmjs.org/ --prefer-online --fetch-retries=0) &&
               [[ "$actual" == "$expected" ]] &&
-              [[ "$(npm view pcre-runtime@beta version --registry=https://registry.npmjs.org/ --prefer-online --fetch-retries=0)" == "2.0.0-beta.6" ]]; then
-              echo "Verified pcre-runtime@beta 2.0.0-beta.6 integrity"
+              [[ "$(npm view pcre-runtime@beta version --registry=https://registry.npmjs.org/ --prefer-online --fetch-retries=0)" == "2.0.0-beta.7" ]]; then
+              echo "Verified pcre-runtime@beta 2.0.0-beta.7 integrity"
               exit 0
             fi
           done

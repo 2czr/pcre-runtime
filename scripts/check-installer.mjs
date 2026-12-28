@@ -31,8 +31,8 @@ const ruleText=['只读核对。','仅允许查看，不得转发。']
 let stage='first install'
 try{
  const initial=install()
- project=read(join(dir,'.env'),'utf8').match(/^COMPOSE_PROJECT_NAME=(pcre-b6-[0-9a-f]{32})\r?\n/)[1]
- assert.match(project,/^pcre-b6-[a-f0-9]{32}$/)
+ project=read(join(dir,'.env'),'utf8').match(/^COMPOSE_PROJECT_NAME=(pcre-b7-[0-9a-f]{32})\r?\n/)[1]
+ assert.match(project,/^pcre-b7-[a-f0-9]{32}$/)
  assert.match(initial,/PCRE is running/)
  const database=db()
  assert.ok(database)
@@ -111,7 +111,7 @@ try{
  report.failure={stage,code:e.code,message:e.code==='ERR_ASSERTION'?e.message.slice(0,140):'check failed'}
  if(e.stderr)console.error(String(e.stderr).split(/\r?\n/).filter(l=>/error|failed|invalid|unhealthy/i.test(l)).slice(-3))
 }finally{
- if(project&&/^pcre-b6-[a-f0-9]{32}$/.test(project)){
+ if(project&&/^pcre-b7-[a-f0-9]{32}$/.test(project)){
   compose('down','-v','--timeout','30')
   report.cleaned=compose('ps','-aq')===''&&docker('volume','ls','-q','--filter','label=com.docker.compose.project='+project)===''
   if(!report.cleaned)report.exit=1

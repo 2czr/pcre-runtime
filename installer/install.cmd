@@ -5,9 +5,9 @@ set "COMPOSE_PROJECT_NAME="
 set "COMPOSE_FILE=compose.yaml"
 set "COMPOSE_ENV_FILES="
 set "COMPOSE_DISABLE_ENV_FILE="
-set "image=pcre-runtime:2.0.0-beta.6"
-set "file=pcre-runtime-2.0.0-beta.6-linux-amd64.tar.gz"
-powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; function Get-ArchiveDigest($path) { $f=[IO.File]::OpenRead($path); $h=[Security.Cryptography.SHA256]::Create(); try { [BitConverter]::ToString($h.ComputeHash($f)).Replace('-','') } finally { $h.Dispose(); $f.Dispose() } }; if ((Get-ArchiveDigest 'compose.policy.yaml') -ne '@POLICY_SHA256@' -or (Get-ArchiveDigest 'compose.yaml') -ne 'f3a9aaf9c9afc41e6b83429e5aabc564898f9cd4e60a961278c01251c8453ec4' -or (Get-ArchiveDigest $env:file) -ne '4bc4b4920ea0886d5f1e119625361cd76e9750295cfc1e473729ef78bb944b5b') { throw 'Checksum mismatch' }; if (![IO.File]::Exists('.env')) { $port=$env:PCRE_HOST_PORT; if (!$port) { $port='43872' }; if ($port -notmatch '^(0|[1-9][0-9]{0,4})$' -or [int]$port -gt 65535) { throw 'Invalid PCRE_HOST_PORT' }; $text='COMPOSE_PROJECT_NAME=pcre-b6-'+[guid]::NewGuid().ToString('N')+[char]10+'PCRE_HOST_PORT='+$port+[char]10; $bytes=[Text.Encoding]::ASCII.GetBytes($text); $out=[IO.File]::Open('.env',[IO.FileMode]::CreateNew); try { $out.Write($bytes,0,$bytes.Length) } finally { $out.Dispose() } }; $s=[IO.File]::ReadAllText('.env'); if ($s -cnotmatch '\ACOMPOSE_PROJECT_NAME=pcre-b6-[0-9a-f]{32}\r?\nPCRE_HOST_PORT=(0|[1-9][0-9]{0,4})\r?\n?\z' -or [int]$Matches[1] -gt 65535) { throw 'Unexpected .env. Use a clean installation directory.' }"
+set "image=pcre-runtime:2.0.0-beta.7"
+set "file=pcre-runtime-2.0.0-beta.7-linux-amd64.tar.gz"
+powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; function Get-ArchiveDigest($path) { $f=[IO.File]::OpenRead($path); $h=[Security.Cryptography.SHA256]::Create(); try { [BitConverter]::ToString($h.ComputeHash($f)).Replace('-','') } finally { $h.Dispose(); $f.Dispose() } }; if ((Get-ArchiveDigest 'compose.policy.yaml') -ne '@POLICY_SHA256@' -or (Get-ArchiveDigest 'compose.yaml') -ne '1fe4a6d3401fbebd160ae4786bd9a93786943271efceb1ae46789e0669f555b8' -or (Get-ArchiveDigest $env:file) -ne '3201b704ef87fc5d2ee07493c4dc776a998a84068aa25f7c22b51350b9ebfa3f') { throw 'Checksum mismatch' }; if (![IO.File]::Exists('.env')) { $port=$env:PCRE_HOST_PORT; if (!$port) { $port='43872' }; if ($port -notmatch '^(0|[1-9][0-9]{0,4})$' -or [int]$port -gt 65535) { throw 'Invalid PCRE_HOST_PORT' }; $text='COMPOSE_PROJECT_NAME=pcre-b7-'+[guid]::NewGuid().ToString('N')+[char]10+'PCRE_HOST_PORT='+$port+[char]10; $bytes=[Text.Encoding]::ASCII.GetBytes($text); $out=[IO.File]::Open('.env',[IO.FileMode]::CreateNew); try { $out.Write($bytes,0,$bytes.Length) } finally { $out.Dispose() } }; $s=[IO.File]::ReadAllText('.env'); if ($s -cnotmatch '\ACOMPOSE_PROJECT_NAME=pcre-b7-[0-9a-f]{32}\r?\nPCRE_HOST_PORT=(0|[1-9][0-9]{0,4})\r?\n?\z' -or [int]$Matches[1] -gt 65535) { throw 'Unexpected .env. Use a clean installation directory.' }"
 if errorlevel 1 exit /b 1
 set "PCRE_HOST_PORT="
 for /f "usebackq tokens=1,2 delims==" %%a in (".env") do set "%%a=%%b"
@@ -26,7 +26,7 @@ if errorlevel 1 (
 )
 set "loaded="
 for /f "delims=" %%a in ('docker image inspect --format "{{.Id}}" "%image%"') do set "loaded=%%a"
-if not "%loaded%"=="sha256:1929fa94b418da785b9ea415723b3c4c9c8c886693adeb22a73a13f726a8b0b5" if not "%loaded%"=="sha256:57c119e1f32ab10b9246da95c9cbd442712ba69e0b8d8551ae591a186317f034" (
+if not "%loaded%"=="sha256:8abe1606e8c6abc12eff774be4079399abeee1dbcb4ff039640a77b9432318e4" if not "%loaded%"=="sha256:633ae2fb20e9d9cad8fb6d40e106bb7efe99e014b185e6d791218075d7f53e12" (
   echo Unexpected Docker image. No containers started.
   exit /b 1
 )

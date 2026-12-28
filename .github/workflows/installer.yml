@@ -12,10 +12,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          file=pcre-runtime-2.0.0-beta.6-full-amd64.zip
-          curl -fsSL --retry 3 -o "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.6/$file"
-          echo "846a49f611c81fcb7210b245f00b423266bd513364159d75e826dc296438c0b9  $file" | sha256sum -c -
-          if docker image inspect pcre-runtime:2.0.0-beta.6 &>/dev/null; then
+          file=pcre-runtime-2.0.0-beta.7-full-amd64.zip
+          curl -fsSL --retry 3 -o "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.7/$file"
+          echo "898279f835dfa0c31be08c453a60358a7edbd18a09443dde4f685c039a685f50  $file" | sha256sum -c -
+          if docker image inspect pcre-runtime:2.0.0-beta.7 &>/dev/null; then
             echo "Expected a clean runner"
             exit 1
           fi
