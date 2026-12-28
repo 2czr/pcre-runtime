@@ -26,8 +26,8 @@ const env={...process.env,PCRE_HOST_PORT:'0'}
 const docker=(...args)=>execFileSync('docker',args,{env,windowsHide:true,encoding:'utf8',timeout:240000,stdio:['ignore','pipe','pipe']}).trim()
 const compose=(...args)=>docker('compose','-p',project,'-f',dir+'/compose.yaml','-f',resolve(override),...args)
 const sql=q=>compose('exec','-T','postgres','psql','-XAt','-v','ON_ERROR_STOP=1','-U','pcre','-d','pcre','-c',q)
-const report={scope:'Synthetic workload on disposable Docker volumes. Interleaved library writes, beta.4 Docker. 4 ingestion workers, first 125 searches then 4 workers 300 s, 100 ms think time. No production sign-off.',project,driver:hash(read(new URL(import.meta.url))),compose:hash(read(dir+'/compose.yaml')),sdk:hash(read(sdk)),override:read(override,'utf8'),exit:1,started:new Date(),samples:[],first:[],mixed:[]}
-assert.equal(report.compose,'c8ed01b25ab31f028eaadbf975f243a8f9bc7e49937aac10bd564bf6e3c17aab')
+const report={scope:'Synthetic workload on disposable Docker volumes. Interleaved library writes, beta.4 Docker. 4 ingestion workers, first 125 searches then 4 workers 1800 s, 100 ms think time. No production sign-off.',project,driver:hash(read(new URL(import.meta.url))),compose:hash(read(dir+'/compose.yaml')),sdk:hash(read(sdk)),override:read(override,'utf8'),exit:1,started:new Date(),samples:[],first:[],mixed:[]}
+assert.equal(report.compose,'c98f648e746a33f3bd6041497f28c5cf016d17495830f4d399fd690a04a3d799')
 assert.equal(compose('ps','-aq'),'')
 assert.equal(docker('volume','ls','-q','--filter','label=com.docker.compose.project='+project),'')
 const products=['冷链箱','周转筐','储液罐','包装袋','陶瓷件','防潮箱','铝型材','木托盘','棉织物','连接器']
@@ -95,7 +95,7 @@ async function probe({report,client,libs,sql,admin,login,compose}){
  }
  for(let n=0;n<125;n++)first.push(await operation(n,0))
  report.initial=summary(first)
- const start=performance.now(),duration=300000
+ const start=performance.now(),duration=1800000
  let stop=false
  const results=await Promise.allSettled([0,1,2,3].map(async worker=>{
   try{
@@ -111,12 +111,34 @@ async function probe({report,client,libs,sql,admin,login,compose}){
  report.duration=performance.now()-start
  assert.ok(report.duration>=duration)
  report.concurrent=summary(mixed)
+ report.windows=Array.from({length:6},(_,i)=>{
+  const rows=mixed.filter(r=>Math.min(5,Math.floor(r.at/300000))===i)
+  const measures=summary(rows)
+  assert.equal(new Set(rows.map(r=>r.worker)).size,4)
+  assert.ok(measures.load.save.n>0)
+  return {startMs:i*300000,operations:rows.length,...measures}
+ })
  for(const w of [0,1,2,3])assert.ok(mixed.some(r=>r.worker===w&&r.at>duration-1000))
  const saved=mixed.filter(r=>r.op==='save')
  assert.ok(saved.length)
  report.persisted=Number(sql('select count(*) from original'))
  assert.equal(report.persisted,samples.length+saved.length)
- compose('restart','api')
+ const boot=()=>Object.fromEntries(['api','postgres'].map(service=>{
+  const id=compose('ps','-q',service)
+  const [started,restarts,health]=docker('inspect','--format','{{.State.StartedAt}} {{.RestartCount}} {{.State.Health.Status}}',id).split(' ')
+  assert.equal(restarts,'0')
+  assert.equal(health,'healthy')
+  return [service,{id,started,restarts,health}]
+ }))
+ report.beforeRestart=boot()
+ const restart=performance.now()
+ compose('stop','--timeout','60','api','postgres')
+ assert.equal(compose('ps','-q','api','postgres'),'')
+ compose('up','-d','--no-build','--wait','--wait-timeout','180')
+ report.restartMs=performance.now()-restart
+ report.afterRestart=boot()
+ for(const k of ['api','postgres'])assert.notEqual(report.beforeRestart[k].started,report.afterRestart[k].started)
+ assert.equal(Number(sql('select count(*) from original')),report.persisted)
  // Docker may reassign an ephemeral port on restart. Only send credentials
  // to the freshly resolved loopback binding of this project's API.
  const endpoint=compose('port','api','43872')
@@ -145,7 +167,26 @@ async function probe({report,client,libs,sql,admin,login,compose}){
    await wait(1000)
   }
  }
- for(const row of saved)assert.equal(hash((await client.call({op:'read',record:row.id})).body),row.sha)
+ const expected=[...samples.map(r=>({id:r.record,sha:r.digest})),...saved]
+ assert.equal(new Set(expected.map(r=>r.id)).size,report.persisted)
+ const verified=report.verified=[]
+ let nextIndex=0
+ await parallel(async()=>{
+  while(nextIndex<expected.length){
+   const i=nextIndex++,{id,sha}=expected[i]
+   const t=performance.now()
+   const row=await client.call({op:'read',record:id})
+   const digest=hash(row.body)
+   assert.equal(row.r,id)
+   assert.equal(digest,sha)
+   verified[i]={id:row.r,sha:digest,bytes:Buffer.byteLength(row.body),ms:performance.now()-t}
+  }
+ })
+ assert.equal(verified.length,report.persisted)
+ report.verifiedBytes=verified.slice(0,samples.length).reduce((n,r)=>n+r.bytes,0)
+ assert.equal(report.verifiedBytes,500000000)
+ report.replay=stats(verified.map(r=>r.ms))
+ console.log('Verified all records',verified.length,report.replay)
  report.readAfterRestart=saved.length
  const firstQuery=query(samples[0])
  assert.equal((await client.call({...firstQuery,query:'冷链箱 榴莲质检'})).hits.length,0)
@@ -153,8 +194,9 @@ async function probe({report,client,libs,sql,admin,login,compose}){
  await admin({op:'revoke',login,library:libs[0]})
  await assert.rejects(client.call({op:'read',record:samples[0].record}),{status:404})
  assert.equal((await client.call(firstQuery)).hits.length,0)
+ assert.equal((await client.call(query(samples[50]))).hits[0].r,samples[50].record)
  report.revoked=true
- report.pass=report.initial.pass&&report.concurrent.pass
+ report.pass=report.initial.pass&&report.concurrent.pass&&report.windows.every(w=>w.pass)
 }
 
 const parallel=async fn=>{
