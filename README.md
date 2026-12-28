@@ -6,12 +6,16 @@ PCRE 是面向 Codex 和 DSH 的本机上下文管理服务。规则、当前对
 
 ## 免 Git 安装
 
-使用 Linux amd64 容器的 Docker 用户可直接[下载预编译安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5/pcre-runtime-2.0.0-beta.5-docker-amd64.zip)。先核对 [GitHub 发布页](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.5)上的 SHA-256，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
+使用 Linux amd64 容器的 Docker 用户可直接[下载 Docker 完整安装包 r2](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5/pcre-runtime-2.0.0-beta.5-full-amd64-r2.zip)。先核对 [r2 的 SHA-256](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5/pcre-runtime-2.0.0-beta.5-full-amd64-r2.zip.sha256)，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
 
 - Windows PowerShell 执行 `./install.cmd`。
 - Linux 执行 `sh install.sh`。
 
 默认访问 http://127.0.0.1:43872/ 。首次运行前可用 PCRE_HOST_PORT 指定空闲端口，设为 0 则由 Docker 自动选择。安装器使用独立的 Compose 项目，保留解压目录和其中的 `.env` 文件可以再次启动同一实例。目录中附有停服、访问凭据和自测说明。
+
+r2 同时提供 beta.5 镜像、已校验的客户端 tgz、锁定依赖和宿主示例。Docker 服务无需本机 Node.js。需要接入宿主时，可在完整包解压目录运行 `npm ci --ignore-scripts --no-audit --no-fund`，再用 `node scripts/seven-drill.mjs --approved-examples` 分别验证 DSH 和 Codex。首次安装依赖需要网络或本地缓存。演练使用独立的临时项目。
+
+**已有 beta.5 安装请注意**，原安装器在修改 policies.json 后可能继续提供旧规则。按[升级步骤](installer/README.md#已有-beta5-预编译安装目录)更新安装器。r2 在重新运行时核对策略内容，变化时重新创建 API 容器，数据库和数据卷保留。切换时服务会短暂中断。请确认实际请求已收到新规则再恢复宿主流量。
 
 beta.5 包含七分区联动验收、按身份绑定的策略文件和数据库启动等待。Docker 引擎重启时，API 遇到数据库未就绪或连接超时会等待并重试约 90 秒。认证失败直接报错。旧版安装目录不会自动更新。
 
@@ -98,7 +102,7 @@ npm pack --ignore-scripts
 | 临时工作区 workspace | 处理缺口与冲突，按总窗口、输出预留及分区预算筛选材料。 |
 | 管理控制 governance | 负责登录绑定、分区策略、授权撤销、版本回滚和任务轨迹。 |
 
-使用最新源码还可接入[按问题选取审核过的对话示例](examples/README.md#按问题选取审核过的对话示例)。这是单独的宿主扩展，已发布的 beta.5 压缩包不含此文件。
+使用 r2 或最新源码还可接入[按问题选取审核过的对话示例](examples/README.md#按问题选取审核过的对话示例)。这是单独的宿主扩展，独立的 beta.5 客户端 tgz 不含此文件。
 
 ### 绑定策略
 
@@ -123,7 +127,7 @@ DSH 使用自己的 v2_dsh 条目和自己的记录。宿主调用 context 时�
 
 指定 topic 会同时限定规则、工具和证据的可见范围。举例来说，若必选规则属于 mandatory 而请求只选 stock，服务会返回 422。可以在同一主题内配置所需的不同分区。仅在允许访问整个项目时省略 topic。不要在失败后自动扩大查询范围。
 
-预编译安装目录将 policies.json 放在 compose.yaml 旁，运行原安装器启用。已启用策略的项目应始终保留策略文件和 .policy-enabled。源码部署使用下列命令。更新文件后也需重新创建 API 容器并复核实际返回的规则。API 使用只读挂载，更新前后的在途请求需由宿主协调。
+r2 预编译安装目录将 policies.json 放在 compose.yaml 旁，运行 r2 安装器启用。已启用策略的项目应始终保留策略文件和 .policy-enabled。源码部署使用下列命令。更新文件后也需重新创建 API 容器并复核实际返回的规则。API 使用只读挂载，更新前后的在途请求需由宿主协调。
 
 ```sh
 docker compose -f compose.yaml -f compose.policy.yaml up -d --no-deps --force-recreate --wait api
