@@ -1,4 +1,4 @@
-// Disposable synthetic test only. Run with the beta.7 compose file and a preloaded release image.
+// Disposable synthetic test only. Run with the beta.8 compose file and a preloaded release image.
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -10,7 +10,7 @@ import { coldStorage } from '../examples/cold-storage.mjs'
 
 const sha = value => createHash('sha256').update(value).digest('hex')
 const config = resolve(process.argv[2])
-assert.equal(sha(await readFile(config)), '1fe4a6d3401fbebd160ae4786bd9a93786943271efceb1ae46789e0669f555b8')
+assert.equal(sha(await readFile(config)), 'd3eefaca84213f471325bfcf49f1bf32920f6f546b90a0e242b764ed1d334deb')
 const project = 'pcre-cold-' + randomBytes(10).toString('hex')
 const docker = (...args) => execFileSync('docker',args,{ windowsHide:true, timeout:240000,
   encoding:'utf8', stdio:['ignore','pipe','pipe'], env:{ ...process.env, PCRE_HOST_PORT:'0' } }).trim()
@@ -18,9 +18,9 @@ const compose = (...args) => docker('compose','-p',project,'-f',config,...args)
 const volumes = () => docker('volume','ls','-q','--filter','label=com.docker.compose.project='+project)
 assert.equal(compose('ps','-aq'),'')
 assert.equal(volumes(),'')
-const image = docker('image','inspect','--format','{{.Id}}','pcre-runtime:2.0.0-beta.7')
-assert.ok(['sha256:8abe1606e8c6abc12eff774be4079399abeee1dbcb4ff039640a77b9432318e4',
-  'sha256:633ae2fb20e9d9cad8fb6d40e106bb7efe99e014b185e6d791218075d7f53e12'].includes(image))
+const image = docker('image','inspect','--format','{{.Id}}','pcre-runtime:2.0.0-beta.8')
+assert.ok(['sha256:986249fb9c74a2d7dbc65cf88912f8ee23721e2ca153012988b7562c1c41ed98',
+  'sha256:674ec157c2305fd16151d30bb192b322cd901f2b296bbbdec55519459ce77e02'].includes(image))
 
 function start() {
   compose('up','-d','--no-build','--wait','--wait-timeout','180')

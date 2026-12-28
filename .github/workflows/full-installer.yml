@@ -25,11 +25,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          name=pcre-runtime-2.0.0-beta.7
-          base=https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.7
+          name=pcre-runtime-2.0.0-beta.8
+          base=https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.8
           if [[ "$DOWNLOAD" == true ]]; then
             curl -fsSL --retry 3 "$base/$name-full-amd64.zip" -o installer.zip
-            echo "898279f835dfa0c31be08c453a60358a7edbd18a09443dde4f685c039a685f50  installer.zip" | sha256sum -c -
+            echo "15de4947083a0f6e42e8bf10049d7496568f8c16e5cc99939d9cb72db7f8c4ab  installer.zip" | sha256sum -c -
             unzip -q installer.zip -d "full installation"
           else
             mkdir inputs
@@ -50,3 +50,13 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           node --test tests/approved-examples.mjs
           node scripts/seven-drill.mjs --approved-examples
+      - name: Check multi-field reads, update invalidation, rebuild and revocation
+        run: |
+          node scripts/check-fields.mjs "full installation" fields.json
+          sha256sum fields.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fields
+          path: fields.json
+          retention-days: 7
+          if-no-files-found: error

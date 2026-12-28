@@ -11,14 +11,14 @@ const stage=resolve(destination)
 const pkg=JSON.parse(read('package.json'))
 const lock=JSON.parse(read('package-lock.runtime.json'))
 const name=pkg.name+'-'+pkg.version
-assert.equal(name,'pcre-runtime-2.0.0-beta.7')
+assert.equal(name,'pcre-runtime-2.0.0-beta.8')
 const client=name+'.tgz',image=name+'-linux-amd64.tar.gz'
 const sha=(file)=>createHash('sha256').update(read(file)).digest('hex')
 const expected=read('npm.sha256','utf8').trim().split(/\s+/)
 assert.deepEqual(expected,[sha(join(source,client)),client])
 const archive=sha(join(source,image)),compose=sha('compose.yaml')
-assert.equal(archive,'3201b704ef87fc5d2ee07493c4dc776a998a84068aa25f7c22b51350b9ebfa3f')
-assert.equal(compose,'1fe4a6d3401fbebd160ae4786bd9a93786943271efceb1ae46789e0669f555b8')
+assert.equal(archive,'b899121b55ad9c278a52a9916f474c804e9d23dd87494359d5241ffb79255532')
+assert.equal(compose,'d3eefaca84213f471325bfcf49f1bf32920f6f546b90a0e242b764ed1d334deb')
 mkdir(stage)
 const files=[]
 function emit(path,content){

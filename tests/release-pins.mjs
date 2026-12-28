@@ -26,3 +26,11 @@ test('installer and drills pin the current Compose file and the same two Docker 
     assert.ok(source.includes(digest),file+' Compose checksum')
   }
 })
+
+test('Compose cleanup recognises only the active release project prefix',()=>{
+  const prefix='pcre-b'+version.split('.').at(-1)+'-'
+  for(const path of ['installer/install.cmd','installer/install.sh','scripts/check-installer.mjs','scripts/check-long-release.mjs']){
+    const values=read(path).match(/pcre-b[0-9]+-/g)??[]
+    assert.deepEqual([...new Set(values)],[prefix],path)
+  }
+})

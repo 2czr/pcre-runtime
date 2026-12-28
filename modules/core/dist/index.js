@@ -354,6 +354,7 @@ async function search(c, x, embed, t, counters, begin = false, history, historyO
     let info, docs;
     let repeat;
     let rankingKey;
+    let fieldKey;
     const values = [x.project, x.topic, inject, x.query];
     if (cache && !counters && !(x.op === 'context' && x.lookup)) {
         // An optional delivery scope can only narrow the freshly locked RLS routes.
@@ -373,11 +374,17 @@ async function search(c, x, embed, t, counters, begin = false, history, historyO
         // fixed tokens and UTF-8 hex digits cross the SQL grammar boundary.
         const arg = sqlText;
         const cached = prev?.scores.get(x.query);
-        // Only pure lexical search can reuse the final order. Context, lookup,
-        // embeddings and scoped history always execute the full selection path.
+        // A named field query has a resolved plan before routing. Only its
+        // locators can be reused. Include partial coverage, task and library scope
+        // in the key. Admission, original reads and delivery still run every time.
         if (x.op === 'search' && !embed && !history && !historyOnly && !plannedField && !prev) {
             rankingKey = digest(JSON.stringify([key, x.query, x.limit]));
             repeat = cache.lookupRanking(rankingKey);
+        }
+        else if (x.op === 'context' && !embed && !prev && !historyOnly &&
+            !x.lookup && !x.needs?.length && plannedField && 'facts' in plannedField) {
+            fieldKey = digest(JSON.stringify(['fields', key, x.task, x.query, x.limit, plannedField]));
+            repeat = cache.lookupFields(fieldKey);
         }
         const known = repeat ? '=' + repeat.stamp : cached ? '=' + prev.stamp : prev?.stamp;
         const first = inject
@@ -470,7 +477,7 @@ async function search(c, x, embed, t, counters, begin = false, history, historyO
     const request = repeat || (x.op === 'context' && x.lookup)
         ? undefined
         : (plannedField ?? fieldRequest(x.query) ?? keywordRequest(x.query, docs) ?? spokenRequest(x.query, docs));
-    const field = x.op === 'context' ? request : undefined;
+    const field = x.op === 'context' ? (repeat ? plannedField : request) : undefined;
     const facts = field && 'facts' in field ? field.facts : undefined;
     let matches = repeat ? structuredClone(repeat.matches) : await rank(x.query, docs, measure);
     // Use the same locked, authorized frame for every subquery. Keep raw
@@ -494,6 +501,8 @@ async function search(c, x, embed, t, counters, begin = false, history, historyO
     }
     if (cache && rankingKey && !repeat && docs.length > 1024)
         cache.rememberRanking({ key: rankingKey, stamp: info.stamp, candidates: docs.length, matches });
+    if (cache && fieldKey && !repeat && docs.length > 1024 && matches.length <= x.limit + 12)
+        cache.rememberFields({ key: fieldKey, stamp: info.stamp, candidates: docs.length, matches });
     elapsed(t, 'rank', ranking);
     const hits = [], seen = new Set();
     const reading = performance.now();

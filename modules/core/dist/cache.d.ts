@@ -26,6 +26,11 @@ export declare class DerivedCache {
     private expires?;
     lookupRanking(key: string): Ranking | undefined;
     rememberRanking(entry: Omit<Ranking, 'until'>): void;
+    private readonly fields;
+    private fieldExpiry?;
+    private scheduleFieldExpiry;
+    lookupFields(key: string): Ranking | undefined;
+    rememberFields(entry: Omit<Ranking, 'until'>): void;
     readonly ordinary: FrameSlot;
     readonly delivery: FrameSlot;
     sizes: Map<string, number>;

@@ -19,10 +19,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Download the public beta.7 release and exercise both MCP clients
+      - name: Download the public beta.8 release and exercise both MCP clients
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 -o full.zip https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.7/pcre-runtime-2.0.0-beta.7-full-amd64.zip
+          curl -fsSL --retry 3 -o full.zip https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.8/pcre-runtime-2.0.0-beta.8-full-amd64.zip
           node scripts/check-long-release.mjs full.zip reports
       - name: Verify the journal, history, tool receipts and paginated audit
         run: |

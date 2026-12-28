@@ -30,6 +30,37 @@ export class DerivedCache {
         this.ranking = { ...entry, matches: structuredClone(entry.matches), until: Date.now() + 30000 };
         this.expires = setTimeout(() => { this.ranking = undefined; }, 30000).unref();
     }
+    // Four most recent field plans per login, never a list per task. Store
+    // locators only. A fresh visible database stamp is required on each use.
+    fields = new Map();
+    fieldExpiry;
+    scheduleFieldExpiry() {
+        clearTimeout(this.fieldExpiry);
+        const now = Date.now();
+        for (const [key, value] of this.fields)
+            if (value.until <= now)
+                this.fields.delete(key);
+        if (!this.fields.size)
+            return;
+        const next = Math.min(...Array.from(this.fields.values(), v => v.until));
+        this.fieldExpiry = setTimeout(() => this.scheduleFieldExpiry(), next - now).unref();
+    }
+    lookupFields(key) {
+        const plan = this.fields.get(key);
+        if (plan && plan.until > Date.now())
+            return plan;
+        this.fields.delete(key);
+        return undefined;
+    }
+    rememberFields(entry) {
+        this.fields.delete(entry.key);
+        if (!entry.stamp || !entry.matches.length || entry.matches.length > 42)
+            return;
+        if (this.fields.size >= 4)
+            this.fields.delete(this.fields.keys().next().value);
+        this.fields.set(entry.key, { ...entry, matches: structuredClone(entry.matches), until: Date.now() + 30000 });
+        this.scheduleFieldExpiry();
+    }
     ordinary = new FrameSlot();
     delivery = new FrameSlot();
     sizes = new Map();
