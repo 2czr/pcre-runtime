@@ -12,6 +12,7 @@ import { planHistory, advise } from './history.js';
 import { historyIntact, noteHistoryRead } from './history-integrity.js';
 import { activeCache, DerivedCache } from './cache.js';
 import { Monitor } from './monitor.js';
+export { prefixPolicies } from './prefix.js';
 export { Monitor } from './monitor.js';
 import { workspace, compress } from './workspace.js';
 import { lookupSchema, verifyLookup, renderLookup } from './lookup.js';
@@ -731,6 +732,10 @@ export class Core {
             }
         }
         const profile = x.op === 'context' || x.op === 'search' ? this.policies.find(p => p.project === x.project) : undefined;
+        // A legacy workspace has no channel for mandatory system instructions.
+        // Never return it for a project that explicitly requires pinned rules.
+        if (x.op === 'context' && profile?.requireRules && !x.delivery)
+            throw new Fault(400, 'REQUIRED_DELIVERY');
         const resolvedSearch = x.op === 'search' && !x.mode && profile?.aliases
             ? resolveQuestion(x.query, [], profile.aliases) : undefined;
         if (x.op === 'context' && x.opaqueExchange && (!x.delivery || x.lookup || x.needs?.length || x.supplied?.length))

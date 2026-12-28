@@ -109,5 +109,5 @@ export function apply(ctx) {
         };
     }, { prepend: true });
 }
-export { endProjectedTask } from './delivery.js';
+export { endProjectedTask, projectRequest } from './delivery.js';
 export { readToolResult, toolMarker } from './continuity.js';

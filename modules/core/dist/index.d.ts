@@ -1,6 +1,7 @@
 export { backup, restore } from './recovery.js';
 import { type Advisor } from './history.js';
 import { Monitor } from './monitor.js';
+export { prefixPolicies } from './prefix.js';
 export { Monitor } from './monitor.js';
 import { Pool } from 'pg';
 export { compress } from './workspace.js';

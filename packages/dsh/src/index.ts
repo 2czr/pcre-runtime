@@ -108,5 +108,5 @@ export function apply(ctx: any) {
   )
 }
 
-export { endProjectedTask } from './delivery.js'
+export { endProjectedTask, projectRequest } from './delivery.js'
 export { readToolResult, toolMarker, type ToolHandle } from './continuity.js'

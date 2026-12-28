@@ -82,4 +82,4 @@ export function gateway(
   })
   return app
 }
-export { start, maintenance, config, importBeta } from './runtime.js'
+export { start, maintenance, config, importBeta, policyBindings } from './runtime.js'

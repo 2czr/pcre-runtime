@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      PCRE_POLICY_FILE: /run/pcre/policies.json
+    volumes:
+      - type: bind
+        source: ./policies.json
+        target: /run/pcre/policies.json
+        read_only: true
+        bind:
+          create_host_path: false

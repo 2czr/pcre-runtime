@@ -19,17 +19,17 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts/client
           cd artifacts
-          version=2.0.0-beta.4
+          version=2.0.0-beta.5
           base=https://github.com/2czr/pcre-runtime/releases/download/v$version
-          installer=pcre-runtime-$version-docker-amd64-r3.zip
+          installer=pcre-runtime-$version-docker-amd64.zip
           for file in "$installer" pcre-runtime-$version.tgz; do
             curl -fL --retry 3 -o "$file" "$base/$file"
           done
-          echo "1d26aa6e052758b82747a52d35c62f6b6828b82574163ad11997fb9872ca1ef3  $installer" | sha256sum -c -
+          echo "a159f3a75e70d68ef697cc4daa6fec24b68613f1dbed6c0bcd527ff1a06588ba  $installer" | sha256sum -c -
           unzip -q "$installer" compose.yaml pcre-runtime-$version-linux-amd64.tar.gz
-          echo "c98f648e746a33f3bd6041497f28c5cf016d17495830f4d399fd690a04a3d799  compose.yaml" | sha256sum -c -
+          echo "fd7fb7de1dc9a610f917c6ee73c6dc8f5990ebbfca17252be1b8ac50374d21bc  compose.yaml" | sha256sum -c -
           cmp compose.yaml ../compose.yaml
-          echo "767ecc1aedbd6b8ca69d5ccf8a95b251abc6801aef50a33d27ae2d2e33dda914  pcre-runtime-$version-linux-amd64.tar.gz" | sha256sum -c -
+          echo "818790e4dabb508631db292e125504dc4a2b7ec23082433b53e1f0114b551ebd  pcre-runtime-$version-linux-amd64.tar.gz" | sha256sum -c -
           sha256sum -c ../npm.sha256
           docker load -i pcre-runtime-$version-linux-amd64.tar.gz
           cd client

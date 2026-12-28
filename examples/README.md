@@ -1,6 +1,6 @@
 # 在发送前核验只读计数
 
-[checked-count.mjs](checked-count.mjs) 是与 beta.4 SDK 配套的可选宿主示例。适用于已授权的工具能确定返回一个非负安全整数的场景，例如统计固定版本源码中的函数个数。需要调用方明确接入。普通对话仍按原有宿主路径处理。
+[checked-count.mjs](checked-count.mjs) 是与 beta.5 SDK 配套的可选宿主示例。适用于已授权的工具能确定返回一个非负安全整数的场景，例如统计固定版本源码中的函数个数。需要调用方明确接入。普通对话仍按原有宿主路径处理。
 
 把示例复制进安装了 pcre-runtime 的 Node.js 项目。宿主从可信的任务绑定、已审批规则以及只读工具快照中取得下列参数。模型只提供可选的文本草稿。
 
@@ -35,7 +35,7 @@ export function prepareReply(binding, source, sendText, signal) {
 
 ## 使用本地模型生成草稿
 
-[count-prompt.mjs](count-prompt.mjs) 配合本目录的 checked-count.mjs 使用，适合宿主已批准的只读源码统计。复制两个文件到安装了 beta.4 的项目中。接入方需自行提供兼容 Qwen3 ChatML 的本地分词器和 completion 实例。示例没有附带权重、密钥或外部模型调用。
+[count-prompt.mjs](count-prompt.mjs) 配合本目录的 checked-count.mjs 使用，适合宿主已批准的只读源码统计。复制两个文件到安装了 beta.5 的项目中。接入方需自行提供兼容 Qwen3 ChatML 的本地分词器和 completion 实例。示例没有附带权重、密钥或外部模型调用。
 
 ```js
 import { countQuestion, answerCount } from './count-prompt.mjs'
@@ -73,7 +73,7 @@ GitHub 的 Docker 500 MB 工作流在单独的临时实例中核验运行参数�
 
 ## 核验只读工具的单行文本
 
-[checked-tool-text.mjs](checked-tool-text.mjs) 可搭配 beta.4 SDK 使用。适用于宿主能确定唯一结果的任务，例如代码迁移工具已经解析好一条模块相对路径。由宿主绑定项目、任务、库、规则摘要、工具快照、只读字段和允许发送的收件方。模型只能提供可选草稿。
+[checked-tool-text.mjs](checked-tool-text.mjs) 可搭配 beta.5 SDK 使用。适用于宿主能确定唯一结果的任务，例如代码迁移工具已经解析好一条模块相对路径。由宿主绑定项目、任务、库、规则摘要、工具快照、只读字段和允许发送的收件方。模型只能提供可选草稿。
 
 ```js
 import { local } from 'pcre-runtime/sdk'
@@ -102,7 +102,7 @@ export function approvedLine(binding, source, publishPlainText, signal) {
 
 ## Codex 自动压缩后的源码审阅
 
-[compacted-history.mjs](compacted-history.mjs) 是给本地宿主使用的可选接入示例，适用于单线程、每轮一次纯文本 Responses 请求的源码审阅。需安装 beta.4 客户端及其使用的 `gpt-tokenizer@3.4.0`。每个线程单独创建实例。
+[compacted-history.mjs](compacted-history.mjs) 是给本地宿主使用的可选接入示例，适用于单线程、每轮一次纯文本 Responses 请求的源码审阅。需安装 beta.5 客户端及其使用的 `gpt-tokenizer@3.4.0`。每个线程单独创建实例。
 
 ```js
 import { local } from 'pcre-runtime/sdk'
@@ -128,7 +128,7 @@ export function startReview(thread, project, historyLibrary) {
 
 ## 附件和大型工具结果的冷存储
 
-[冷存储示例](cold-storage.mjs)适用于受信任的本地宿主。把此文件复制到安装了 beta.4 SDK 的宿主。数据库只保存任务绑定的归档记录，正文包含类型、事件、字节数和 SHA-256。文件字节不写入上下文，也不会自动交给模型。需要读取时，宿主应从本地任务记录取得对应的句柄、目录及密钥。
+[冷存储示例](cold-storage.mjs)适用于受信任的本地宿主。把此文件复制到安装了 beta.5 SDK 的宿主。数据库只保存任务绑定的归档记录，正文包含类型、事件、字节数和 SHA-256。文件字节不写入上下文，也不会自动交给模型。需要读取时，宿主应从本地任务记录取得对应的句柄、目录及密钥。
 
 ```js
 import { local } from 'pcre-runtime/sdk'
@@ -161,4 +161,4 @@ export async function recoverAttachment(client, scope, handle, backupDirectory, 
 - 使用独立生成并持久保管的 32 字节随机密钥 Buffer。密钥和句柄需要在换机后仍能找回。使用现有的私有绝对目录，父目录也要受宿主管理。Linux 目录权限设为 0700，Windows 需设置仅宿主可访问的 ACL。底层文件系统须支持硬链接。将密钥与数据备份分开保管。
 - 使用 [Node.js 的 AES-256-GCM 接口](https://nodejs.org/api/crypto.html)，写入时生成随机 12 字节 nonce，绑定任务和归档回执。读取和备份会核验当前权限、来源、版本、摘要和认证标签。交付前仍须核实接收者。撤权阻止通过该接口继续读取，无法收回已经交付的副本，也不会自动擦除磁盘文件或备份。
 - 两处写入不构成原子事务。若首次写入中断，应使用相同事件、数据和密钥重试。已存在的对象必须通过校验，损坏时不会覆盖，请在空目录恢复。备份需同时保留 PCRE 数据库和身份配置。只复制密文无法恢复归档记录。保留期限与备份清理由宿主执行，勿将目录加入版本控制。
-- 对应的 [Docker 复跑脚本](../scripts/cold-drill.mjs)使用独立临时项目及随机测试数据。脚本只接受匹配的 r3 Compose 文件及已加载的 beta.4 镜像。
+- 对应的 [Docker 复跑脚本](../scripts/cold-drill.mjs)使用独立临时项目及随机测试数据。脚本只接受匹配的 beta.5 Compose 文件及已加载的 beta.5 镜像。

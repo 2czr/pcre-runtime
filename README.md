@@ -2,18 +2,18 @@
 
 PCRE 是面向 Codex 和 DSH 的本机上下文管理服务。规则、当前对话、历史、工具、知识索引、工作区和管理控制共用一套授权与审计机制。服务使用 PostgreSQL 16，提供 Web 控制台、HTTP API、Node.js SDK、CLI 和 MCP 入口。
 
-当前预发布版本为 `2.0.0-beta.4`。本包不含业务记录、账号、模型权重或供应商密钥。默认运行无需调用外部模型。
+当前预发布版本为 `2.0.0-beta.5`。本包不含业务记录、账号、模型权重或供应商密钥。默认运行无需调用外部模型。
 
 ## 免 Git 安装
 
-使用 Linux amd64 容器的 Docker 用户可直接[下载预编译安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/pcre-runtime-2.0.0-beta.4-docker-amd64-r3.zip)。先核对 [GitHub 发布页](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.4)上的 SHA-256，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
+使用 Linux amd64 容器的 Docker 用户可直接[下载预编译安装包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5/pcre-runtime-2.0.0-beta.5-docker-amd64.zip)。先核对 [GitHub 发布页](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.5)上的 SHA-256，解压到一个可写的空目录，再从该目录打开终端。首次安装需要联网拉取 PostgreSQL 16 镜像。
 
 - Windows PowerShell 执行 `./install.cmd`。
 - Linux 执行 `sh install.sh`。
 
 默认访问 http://127.0.0.1:43872/ 。首次运行前可用 PCRE_HOST_PORT 指定空闲端口，设为 0 则由 Docker 自动选择。安装器使用独立的 Compose 项目，保留解压目录和其中的 `.env` 文件可以再次启动同一实例。目录中附有停服、访问凭据和自测说明。
 
-本页推荐安装修订 3（r3）。它保留 beta.4 应用镜像，更新了 Compose 配置。Docker 引擎重启时，API 遇到数据库未就绪或连接超时会等待并重试约 90 秒。认证失败直接报错。旧版安装目录不会自动更新。
+beta.5 包含七分区联动验收、按身份绑定的策略文件和数据库启动等待。Docker 引擎重启时，API 遇到数据库未就绪或连接超时会等待并重试约 90 秒。认证失败直接报错。旧版安装目录不会自动更新。
 
 ## 从 Git 源码安装 Docker 版
 
@@ -28,7 +28,7 @@ docker compose exec -T api node modules/cli/dist/index.js accept
 
 打开 [本机控制台](http://127.0.0.1:43872/)。验收命令写入测试记录，检查读回、检索、上下文注入和撤权，成功返回 `revoked` 为 true。服务状态可用 `docker compose ps` 查看。secret 与 init 是一次性任务，完成后正常退出。数据库没有发布主机端口。
 
-[下载发布文件](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.4)也可以获得安装包。安装目录的 `compose.yaml` 读取 `PCRE_HOST_PORT`，默认使用 43872。多个实例需使用不同端口和 Compose 项目名。
+[下载发布文件](https://github.com/2czr/pcre-runtime/releases/tag/v2.0.0-beta.5)也可以获得安装包。安装目录的 `compose.yaml` 读取 `PCRE_HOST_PORT`，默认使用 43872。多个实例需使用不同端口和 Compose 项目名。
 
 ### 访问权限与持久化
 
@@ -49,7 +49,7 @@ docker compose exec -T api node docker/identity.mjs dsh
 需要 Node.js 22.14 或更高版本。使用 GitHub 发布的 npm 压缩包可直接安装客户端。
 
 ```sh
-npm install --ignore-scripts https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/pcre-runtime-2.0.0-beta.4.tgz
+npm install --ignore-scripts https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5/pcre-runtime-2.0.0-beta.5.tgz
 npx --no-install pcre-cli --help
 ```
 
@@ -63,7 +63,7 @@ console.log(view)
 console.log(orderCount('items=3\nfiles=2', 'items'))
 ```
 
-`orderCount` 仅用于宿主已明确选择字段的只读计数工具，会保留所有字段。`verifiedCount` 由宿主提供授权读取函数、任务、规则摘要和字段白名单。输入文件必须是 JSON.stringify 生成的 UTF-8 原始字节。SDK 校验原文、归档回执及任务权限，区分首次命中、草稿纠正与未提供草稿。类型定义见 [count.ts](packages/sdk/src/count.ts)。
+`orderCount` 仅用于宿主已明确选择字段的只读计数工具，会保留所有字段。`verifiedCount` 由宿主提供授权读取函数、任务、规则摘要和字段白名单。输入文件必须是 JSON.stringify 生成的 UTF-8 原始字节。SDK 校验原文、归档回执及任务权限，区分首次命中、草稿纠正与未提供草稿。类型定义见 [count.d.ts](modules/sdk/dist/count.d.ts)。
 
 如需在回答发送前校验工具计数，可参考[宿主接入示例](examples/README.md)。示例缓冲文本草稿，仅将通过规则、来源和归档回读检查的数字发给客户端。需由宿主显式接入。
 
@@ -83,3 +83,54 @@ npm pack --ignore-scripts
 ```
 
 [发布说明](RELEASE.md)列出了测试范围和限制。此版本是本机预发布版本，生产长稳、异机灾备、付费节省及第三方签收尚未核实。
+
+## 七大分区怎样协同
+
+每轮由 Core 按数据库中的分区配置和当前授权装配。管理控制约束全程，模型只接收本轮需要的内容。
+
+| 分区 | 本轮职责 |
+| --- | --- |
+| 系统规则 rules | 按已批准的记录 ID 和摘要核验规则。要求强制规则时，版本不符、超预算或撤权均停止组装。 |
+| 当前对话 current | 保留当前消息和近期指代。已有充分的工具证据时跳过重复检索。 |
+| 历史对话 history | 保存原文和历史映射，按任务与版本回读。结束任务清理临时状态并保留原文。 |
+| 工具 tools | 核验宿主提供的名称和完整契约。工具执行仍由宿主负责。 |
+| 知识检索与 ID index | 在授权范围内定位候选、版本与来源。索引命中后仍核验原文，具名字段只使用允许的知识库。 |
+| 临时工作区 workspace | 处理缺口与冲突，按总窗口、输出预留及分区预算筛选材料。 |
+| 管理控制 governance | 负责登录绑定、分区策略、授权撤销、版本回滚和任务轨迹。 |
+
+### 绑定策略
+
+用控制台为相应身份创建项目及对应分区的库，配置读取、检索和注入权限。只在确有写入需求时授予写权限。将审核通过的原文保存到 rules，工具契约的 JSON 保存到 tools。按记录回读并核对版本与正文的 UTF-8 SHA-256。将实际 ID 和摘要写入本机 policies.json。以下为字段示意，不能直接照抄占位值。不要在文件里保存密钥。
+
+```json
+[
+  {
+    "login": "v2_codex",
+    "policies": [{
+      "project": "release",
+      "requireRules": true,
+      "rules": [{"record":"<规则记录 ID>","digest":"<64 位小写 SHA-256>"}],
+      "tools": [{"name":"review.lookup","record":"<工具记录 ID>","digest":"<64 位小写 SHA-256>"}],
+      "knowledgeLibraries": ["<获准用于具名字段检索的库 ID>"]
+    }]
+  }
+]
+```
+
+DSH 使用自己的 v2_dsh 条目和自己的记录。宿主调用 context 时指定 project、task、current、query、window、reserve 和 delivery。没有工具时可用 `"delivery":{"history":"search"}`。工具契约字段为 name、description、parameters，必须与服务端批准的内容一致。处理返回值时保留 delivery.stable.system，按 delivery.stable.tools 允许的范围提供受管理工具，把 delivery.dynamic.references 作为数据处理。强制规则项目缺少 delivery 返回 400，规则不可用或预算无法容纳时返回 422。不能在失败后改用普通搜索拼装请求。
+
+预编译安装目录将 policies.json 放在 compose.yaml 旁，运行原安装器启用。已启用策略的项目应始终保留策略文件和 .policy-enabled。源码部署使用下列命令。更新文件后也需重新创建 API 容器并复核实际返回的规则。API 使用只读挂载，更新前后的在途请求需由宿主协调。
+
+```sh
+docker compose -f compose.yaml -f compose.policy.yaml up -d --no-deps --force-recreate --wait api
+```
+
+独立 Node 服务可设置 PCRE_POLICY_FILE 为绝对路径。策略文件只在服务启动时读取。文件中的项目与 PCRE_CONFIG 中已配置的同身份项目重复时拒绝启动。对未绑定的项目仍使用原有访问权限，单独调用 read 和 search 也仍按权限执行。
+
+### 从安装包复跑七区协同
+
+先加载本版本 Docker 镜像，再在装有本版本 npm 格式客户端的项目执行下列命令。测试创建随机名称的隔离 Compose 项目，写入合成记录，检查两套适配器输出、证据去重、预算缩减与回滚、任务结束、审计与撤权。结束后清理本次临时容器和卷。演练不连接外部模型。
+
+```sh
+node node_modules/pcre-runtime/scripts/seven-drill.mjs
+```

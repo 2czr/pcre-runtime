@@ -54,7 +54,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
                 result = {
                     protocolVersion: r.params.protocolVersion,
                     capabilities: { tools: {} },
-                    serverInfo: { name: 'pcre', version: '2.0.0-beta.4' },
+                    serverInfo: { name: 'pcre', version: '2.0.0-beta.5' },
                 };
                 break;
             case 'ping':

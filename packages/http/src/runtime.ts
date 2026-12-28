@@ -11,6 +11,7 @@ import {
   backup,
   restore,
   provision,
+  prefixPolicies,
 } from '@pcre/core'
 import { gateway } from './index.js'
 
@@ -128,6 +129,40 @@ export async function importBeta(file: string, login: string, library: string) {
     await pool.end()
   }
 }
+// Optional operator-owned JSON, separate from the credentials in PCRE_CONFIG.
+// Reject ambiguous bindings instead of replacing a configured project.
+export function policyBindings(users: any[], input: unknown) {
+  try {
+    if (!Array.isArray(input) || !input.length || input.length > users.length) throw Error()
+    const bindings = users.map(user => ({ ...user }))
+    const seen = new Set<string>()
+    for (const row of input) {
+      if (!row || typeof row.login !== 'string' || seen.has(row.login) ||
+          Object.keys(row).sort().join(',') !== 'login,policies' ||
+          !Array.isArray(row.policies) || !row.policies.length) throw Error()
+      const matches = bindings.filter(u => (u.login ?? u.user) === row.login)
+      if (matches.length !== 1) throw Error()
+      seen.add(row.login)
+      const actor = matches[0]
+      const policies = prefixPolicies.parse([...(actor.prefixPolicies ?? []), ...row.policies])
+      if (policies.some(p => p.requireRules && !p.rules.length)) throw Error()
+      actor.prefixPolicies = policies
+    }
+    return bindings
+  } catch {
+    throw Error('Invalid PCRE policy bindings')
+  }
+}
+async function loadBindings(users: any[]) {
+  const file = process.env.PCRE_POLICY_FILE
+  if (file === undefined) return users
+  try {
+    const text = await readFile(file, 'utf8')
+    return policyBindings(users, JSON.parse(text))
+  } catch {
+    throw Error('Cannot load PCRE_POLICY_FILE')
+  }
+}
 export async function start(cfg: any, check = false) {
   const pools: Pool[] = [],
     bindings = new Map<string, Core>()
@@ -149,7 +184,7 @@ export async function start(cfg: any, check = false) {
       if (!ok) throw Error('Invalid service account')
       return p
     }
-    for (const { login, user, key, password, prefixPolicies } of cfg.users) {
+    for (const { login, user, key, password, prefixPolicies } of await loadBindings(cfg.users)) {
       if (
         !/^v2_[a-z0-9_]+$/.test(login ?? user) ||
         typeof key !== 'string' ||

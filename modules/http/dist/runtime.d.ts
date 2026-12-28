@@ -14,6 +14,7 @@ export declare function importBeta(file: string, login: string, library: string)
     imported: number;
     total: number;
 }>;
+export declare function policyBindings(users: any[], input: unknown): any[];
 export declare function start(cfg: any, check?: boolean): Promise<string | {
     ok: boolean;
     accounts: number;

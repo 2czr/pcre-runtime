@@ -6,6 +6,7 @@ on:
       - examples/**
       - tests/**
       - scripts/cold-drill.mjs
+      - scripts/seven-drill.mjs
       - modules/**
       - packages/**
       - .github/workflows/client.yml
@@ -39,13 +40,13 @@ jobs:
           dir=$(mktemp -d)
           cp -r examples tests npm.sha256 "$dir/"
           cd "$dir"
-          file=pcre-runtime-2.0.0-beta.4.tgz
-          curl -fsSL --retry 3 -o "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4/$file"
+          file=pcre-runtime-2.0.0-beta.5.tgz
+          curl -fsSL --retry 3 -o "$file" "https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5/$file"
           sha256sum -c npm.sha256
           echo '{"private":true}' > package.json
           npm install --ignore-scripts --no-audit --no-fund "./$file"
-          node --input-type=module -e "import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';assert.equal(JSON.parse(readFileSync('node_modules/pcre-runtime/package.json')).version,'2.0.0-beta.4')"
-          node --test tests/count.mjs tests/tool-text.mjs tests/budget.mjs tests/compacted-history.mjs tests/cold-storage.mjs
+          node --input-type=module -e "import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';assert.equal(JSON.parse(readFileSync('node_modules/pcre-runtime/package.json')).version,'2.0.0-beta.5')"
+          node --test tests/count.mjs tests/tool-text.mjs tests/budget.mjs tests/compacted-history.mjs tests/cold-storage.mjs tests/seven.mjs
           npx --no-install pcre-cli --help
 
   cold-storage:
@@ -63,21 +64,19 @@ jobs:
         run: |
           set -euo pipefail
           dir=$(mktemp -d)
-          mkdir "$dir/scripts" "$dir/examples"
-          cp scripts/cold-drill.mjs "$dir/scripts/"
-          cp examples/cold-storage.mjs "$dir/examples/"
           cp npm.sha256 "$dir/"
           cd "$dir"
-          base=https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.4
-          zip=pcre-runtime-2.0.0-beta.4-docker-amd64-r3.zip
-          client=pcre-runtime-2.0.0-beta.4.tgz
+          base=https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5
+          zip=pcre-runtime-2.0.0-beta.5-docker-amd64.zip
+          client=pcre-runtime-2.0.0-beta.5.tgz
           for file in "$zip" "$client"; do
             curl -fsSL --retry 3 -o "$file" "$base/$file"
           done
-          echo "1d26aa6e052758b82747a52d35c62f6b6828b82574163ad11997fb9872ca1ef3  $zip" | sha256sum -c -
+          echo "a159f3a75e70d68ef697cc4daa6fec24b68613f1dbed6c0bcd527ff1a06588ba  $zip" | sha256sum -c -
           sha256sum -c npm.sha256
-          unzip -q "$zip" compose.yaml pcre-runtime-2.0.0-beta.4-linux-amd64.tar.gz
-          docker load -i pcre-runtime-2.0.0-beta.4-linux-amd64.tar.gz
+          unzip -q "$zip" compose.yaml pcre-runtime-2.0.0-beta.5-linux-amd64.tar.gz
+          docker load -i pcre-runtime-2.0.0-beta.5-linux-amd64.tar.gz
           echo '{"private":true}' > package.json
           npm install --ignore-scripts --no-audit --no-fund "./$client"
-          node scripts/cold-drill.mjs compose.yaml
+          node node_modules/pcre-runtime/scripts/cold-drill.mjs compose.yaml
+          node node_modules/pcre-runtime/scripts/seven-drill.mjs
