@@ -11,8 +11,9 @@ import { projectRequest, projectResponses } from 'pcre-runtime/dsh'
 const hash = s => createHash('sha256').update(s).digest('hex')
 const project = 'seven-' + randomBytes(10).toString('hex')
 const dir = await mkdtemp(join(tmpdir(),'pcre-seven-'))
+let policyDigest=''
 const docker = (...args) => execFileSync('docker',args,{cwd:dir,encoding:'utf8',timeout:240000,
-  env:{...process.env,PCRE_HOST_PORT:'0'},windowsHide:true,stdio:['ignore','pipe','pipe']}).trim()
+  env:{...process.env,PCRE_HOST_PORT:'0',PCRE_POLICY_SHA256:policyDigest},windowsHide:true,stdio:['ignore','pipe','pipe']}).trim()
 const compose = (...args) => docker('compose','-p',project,'-f','compose.yaml',...args)
 const volumes = () => docker('volume','ls','-q','--filter','label=com.docker.compose.project='+project)
 for(const file of ['compose.yaml','compose.policy.yaml'])
@@ -50,7 +51,11 @@ async function admin(body) {
   return res.json()
 }
 async function up(bound) {
-  if(bound)await writeFile(join(dir,'policies.json'),JSON.stringify(policyRows))
+  if(bound){
+    const policy=JSON.stringify(policyRows)
+    policyDigest=hash(policy)
+    await writeFile(join(dir,'policies.json'),policy)
+  }
   compose(...(bound?['-f','compose.policy.yaml']:[]),'up','-d','--no-build','--wait','--wait-timeout','180')
   const endpoint=compose('port','api','43872')
   assert.match(endpoint,/^127\.0\.0\.1:\d+$/)

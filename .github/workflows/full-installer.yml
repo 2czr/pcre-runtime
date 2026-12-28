@@ -1,0 +1,52 @@
+name: Check full Docker and Node installation
+on:
+  workflow_dispatch:
+    inputs:
+      download:
+        description: Verify published ZIP instead of a local assembly
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Inspect release inputs and reproduce the installer
+        env:
+          DOWNLOAD: ${{ inputs.download }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=pcre-runtime-2.0.0-beta.5
+          base=https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5
+          if [[ "$DOWNLOAD" == true ]]; then
+            curl -fsSL --retry 3 "$base/$name-full-amd64-r2.zip" -o installer.zip
+            echo "c6aae84ed01c3af68493eb7accccb4e398411db82ba2359178037da9c87160a6  installer.zip" | sha256sum -c -
+            unzip -q installer.zip -d "full installation"
+          else
+            mkdir inputs
+            for file in "$name-linux-amd64.tar.gz" "$name.tgz"; do
+              curl -fsSL --retry 3 "$base/$file" -o "inputs/$file"
+            done
+            node scripts/assemble-installer.mjs inputs "full installation"
+            (cd "full installation" && zip -qr ../installer.zip .)
+          fi
+          node scripts/assemble-installer.mjs "full installation" expected
+          diff -qr expected "full installation"
+          (cd "full installation" && sha256sum -c SHA256SUMS)
+      - name: Exercise first use, policy replacement, idempotent restart, revocation and missing policy
+        run: node scripts/check-installer.mjs installer.zip installation-result.json
+      - name: Verify the bundled host and both seven-partition projections
+        working-directory: full installation
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test tests/approved-examples.mjs
+          node scripts/seven-drill.mjs --approved-examples

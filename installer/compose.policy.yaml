@@ -1,0 +1,13 @@
+services:
+  api:
+    labels:
+      local.pcre.policy-sha256: "${PCRE_POLICY_SHA256:?Use the installer to load policies.json}"
+    environment:
+      PCRE_POLICY_FILE: /run/pcre/policies.json
+    volumes:
+      - type: bind
+        source: ./policies.json
+        target: /run/pcre/policies.json
+        read_only: true
+        bind:
+          create_host_path: false
