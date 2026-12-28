@@ -142,3 +142,15 @@ docker compose -f compose.yaml -f compose.policy.yaml up -d --no-deps --force-re
 ```sh
 node node_modules/pcre-runtime/scripts/seven-drill.mjs
 ```
+
+### 双身份各跑 105 轮
+
+在本仓库的 main 分支根目录运行下面的命令。准备 [完整安装包 r2](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5/pcre-runtime-2.0.0-beta.5-full-amd64-r2.zip)、Node.js 22.14 以上、npm 和支持 Linux amd64 的 Docker Compose。Windows 使用系统 tar，Linux 还需要 unzip。报告目录必须尚未创建。
+
+```sh
+node scripts/check-long-release.mjs pcre-runtime-2.0.0-beta.5-full-amd64-r2.zip reports
+```
+
+脚本会检查安装包摘要、安装锁定的依赖，启动隔离的服务和两套 MCP 进程。Codex 与 DSH 适配器各核对 105 份文件，第 50 轮后更换规则并重启服务。测试会回读历史和工具结果，核对不同身份的隔离、分区限额回滚、任务结束、撤权及分页审计。执行结束后清理本次容器和数据卷，保留 `reports/long-release.json` 和逐轮日志。若 npm 依赖已有本地缓存，可追加 `--offline`。Docker 仍可能需要拉取数据库镜像。
+
+也可在 [GitHub Actions](https://github.com/2czr/pcre-runtime/actions/workflows/long-release.yml) 查看最近的复跑和七天内的报告。测试使用公开文件和程序生成的问题，不连接收费模型，不衡量宿主界面的响应时间。

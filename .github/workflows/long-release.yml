@@ -1,0 +1,50 @@
+name: Replay 105 turns across seven partitions
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - scripts/check-long-release.mjs
+      - .github/workflows/long-release.yml
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Download the public beta.5 r2 release and exercise both MCP clients
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o r2.zip https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.5/pcre-runtime-2.0.0-beta.5-full-amd64-r2.zip
+          node scripts/check-long-release.mjs r2.zip reports
+      - name: Verify the journal, history, tool receipts and paginated audit
+        run: |
+          set -euo pipefail
+          test "$(wc -l < reports/long-release-journal.jsonl)" = 211
+          jq -e '
+            .exit == 0 and .cleaned and (.roles|length) == 7 and
+            (.actors|map(.harness)) == ["codex","dsh"] and
+            all(.actors[];
+              .replaced and .rollback and .ended and .revoked and
+              (.rows|length) == 105 and .retained == 105 and .restored == 105 and
+              (.checkpoints|map(.turn)) == [20,50,51,100,105] and
+              all(.checkpoints[]; .otherDenied and .restored == .turn - 1) and
+              .stages.archive == 105 and .stages.endTask == 1 and
+              (.pages|length) > 1 and (.pages|map(.count)|add) == .trace
+            )' reports/long-release.json
+          sha256sum reports/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: long-release
+          path: |
+            reports/long-release.json
+            reports/long-release-journal.jsonl
+          if-no-files-found: error
+          retention-days: 7
