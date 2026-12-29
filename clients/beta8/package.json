@@ -1,0 +1,9 @@
+{
+  "name": "pcre-runtime-host",
+  "version": "2.0.0-beta.8",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pcre-runtime": "2.0.0-beta.8"
+  }
+}

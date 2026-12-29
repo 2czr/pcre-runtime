@@ -59,6 +59,15 @@ npm install --ignore-scripts pcre-runtime@2.0.0-beta.8 --registry=https://regist
 npx --no-install pcre-cli --help
 ```
 
+想让 npm 安装的 63 个运行依赖与 beta.8 Docker 镜像保持一致，请从本仓库的 [clients/beta8](clients/beta8/) 下载 `package.json` 和 `package-lock.json`，放到同一个空目录。在该目录执行以下命令。`npm ci` 会重建当前目录的 `node_modules`，请勿在已有项目里执行。
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org/
+npx --no-install pcre-cli --help
+```
+
+加载对应的 Docker 镜像后，可在同一目录运行 `node node_modules/pcre-runtime/scripts/seven-drill.mjs --approved-examples` 检查七大分区联动。普通的 `npm install` 固定了 PCRE 版本，间接依赖仍可能随时间更新。
+
 要跟随预发布更新，可用 `pcre-runtime@beta`。也可以从 GitHub 直接安装同一份压缩包。
 
 ```sh
