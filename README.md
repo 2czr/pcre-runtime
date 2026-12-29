@@ -52,7 +52,14 @@ docker compose exec -T api node docker/identity.mjs dsh
 
 ## Node.js 与 MCP
 
-需要 Node.js 22.14 或更高版本。使用 GitHub 发布的 npm 压缩包可直接安装客户端。
+需要 Node.js 22.14 或更高版本。[npm 预发布版](https://www.npmjs.com/package/pcre-runtime/v/2.0.0-beta.8)使用 beta 标签。下面的命令固定安装与本页 Docker 镜像配套的客户端。客户端连接已启动的服务。
+
+```sh
+npm install --ignore-scripts pcre-runtime@2.0.0-beta.8 --registry=https://registry.npmjs.org/
+npx --no-install pcre-cli --help
+```
+
+要跟随预发布更新，可用 `pcre-runtime@beta`。也可以从 GitHub 直接安装同一份压缩包。
 
 ```sh
 npm install --ignore-scripts https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.8/pcre-runtime-2.0.0-beta.8.tgz
@@ -77,7 +84,13 @@ console.log(orderCount('items=3\nfiles=2', 'items'))
 
 附件和大型工具结果可选用[宿主冷存储](examples/README.md#附件和大型工具结果的冷存储)。文件由宿主加密存放，读取前核验 PCRE 授权。需单独接入并保管密钥、归档句柄和备份。
 
+## 独立复跑
+
+[下载复验包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.8/review-beta8.zip)，用[单独的 SHA-256](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.8/review-beta8.zip.sha256)核对文件，解压到空目录后运行 `node run.mjs`。需要 Node.js、npm 和 Docker 的 Linux 容器。程序创建两个临时数据库，生成 24 组随机样本，检查七个分区、引用、换版、回读、撤权和恢复等 16 类行为。运行目录保留输入、步骤和结果，便于独立复核。
+
 ## 从源码复现
+
+如需核对 npm 包内文件，请使用 Git 标签 `v2.0.0-beta.8`。主分支的安装说明会在发布后更新。
 
 仓库包含 TypeScript 源码和预构建模块，Docker 构建只复制所需的运行文件。运行下列命令重新生成模块并验证 SDK 及访问控制。
 
