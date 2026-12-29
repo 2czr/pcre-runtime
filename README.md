@@ -93,6 +93,26 @@ console.log(orderCount('items=3\nfiles=2', 'items'))
 
 附件和大型工具结果可选用[宿主冷存储](examples/README.md#附件和大型工具结果的冷存储)。文件由宿主加密存放，读取前核验 PCRE 授权。需单独接入并保管密钥、归档句柄和备份。
 
+### Windows 下选择实测的 Codex 宿主
+
+如果自行启动 Codex app-server，可在仓库根目录的 PowerShell 中用以下命令确认实测版本。将 `$exe` 作为调用方启动 `app-server --listen stdio://` 的可执行文件路径。已运行的桌面应用无需重复启动。
+
+```powershell
+$exe = & ./clients/beta8/get-tested-host.ps1
+if ($exe) { & $exe --version }
+```
+
+该脚本只查找当前用户安装的 Codex 桌面版，并校验其中的可执行文件摘要。版本不匹配时停止，不下载程序、不修改 PATH 或个人配置。这里测的是预发布版，其他版本需另测。
+
+Windows 本机使用同一份锁定的 PCRE beta.8、60 道固定题、每题授权及撤权各一次，按桌面版、CLI、CLI、桌面版顺序运行。每次都和直连 MCP 结果配对。下表是宿主往返时间，包含 PCRE 处理，未调用推理服务。
+
+| Codex 来源和版本 | 调用数 | P95 | 最慢 | 至少 1 秒 |
+| --- | ---: | ---: | ---: | ---: |
+| 桌面版 0.180.0-alpha.5.1 | 240 | 35.236 ms | 61.914 ms | 0 |
+| npm CLI 0.145.0 | 240 | 1425.239 ms | 5024.038 ms | 14 |
+
+两组交付内容均与对应直连结果一致。时间由调用方逐次记录。两轮桌面版宿主内部日志只保留了 80 和 78 条，不能用于完整的内部阶段归因。另用上述脚本选定宿主，最后一条响应后等待日志写入，120 条记录全部对齐，往返 P95 为 32.977 ms。日志等待时间 6.668 秒单列。两组直连 P95 分别为 32.884 和 48.186 ms，机器负载有差异。结果仅代表这次本机测量。
+
 ## 独立复跑
 
 [下载复验包](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.8/review-beta8.zip)，用[单独的 SHA-256](https://github.com/2czr/pcre-runtime/releases/download/v2.0.0-beta.8/review-beta8.zip.sha256)核对文件，解压到空目录后运行 `node run.mjs`。需要 Node.js、npm 和 Docker 的 Linux 容器。程序创建两个临时数据库，生成 24 组随机样本，检查七个分区、引用、换版、回读、撤权和恢复等 16 类行为。运行目录保留输入、步骤和结果，便于独立复核。
